@@ -39,6 +39,10 @@ Every acronym and specialist term used in this repository, in plain language.
 | DIM weight | dimensional weight | Length × width × height ÷ a divisor (139 here). Carriers bill the larger of DIM and actual weight. |
 | Target price | — | A price the shipper names for one label; the carrier accepts it if it has spare capacity, otherwise the contract rate applies. |
 | Floor | carrier price floor | The lowest target price a carrier will accept for a lane and day. Carriers don't publish it. |
+| AP | accounts payable | The team or process that pays a company's bills. |
+| Short-pay | — | Paying an invoice minus the amounts being disputed, instead of paying it all and asking for a refund later. |
+| Dispute window | — | How long after the invoice date a billing dispute can be raised; set by the agreement (90 days here). |
+| Renewal | — | Renegotiating the rate agreement before it expires; when discounts, divisors and caps get set. |
 | Staircase | adaptive step method | Bid lower after a run of accepts, higher after a decline; it settles just above the floor. |
 | Credit / ADJ line | adjustment line | A later line that refunds (negative) or adds to (positive) an earlier shipment's charges. |
 | Zone | — | Distance band between origin and destination (2–8). Higher zone, higher price. |
@@ -80,6 +84,9 @@ Every acronym and specialist term used in this repository, in plain language.
 | Lint, ruff, pytest | — | Style checks; the linter used; the Python test runner. |
 | Decimal | — | Exact base-10 arithmetic, so cents never round wrong. |
 | USD | United States dollars | |
+| Fingerprint | — | A short code built from what identifies a problem (rule, ids, amount), so the same problem is recognised across runs. |
+| cron | — | The standard scheduler that runs a command at set times. |
+| sqlglot | — | A Python library that translates SQL between database dialects, used here to produce BigQuery SQL. |
 
 ## AI
 

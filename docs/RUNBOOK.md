@@ -74,8 +74,13 @@ Errors: `400` unknown corpus (a document set plus its rules), `413` too many/too
 The DuckDB schema uses portable types and the views use SQL (Structured Query Language) both engines accept.
 
 1. Create a dataset: `bq mk --dataset <project>:sightline`.
-2. Create tables with the columns in `TABLES` (`sightline/core/store.py`), mapping
-   `VARCHAR -> STRING`, `DOUBLE -> FLOAT64`, `INTEGER -> INT64`.
+2. Create the tables and views in one step:
+   ```bash
+   uv run sightline sql --dataset <project>.sightline > schema.sql
+   bq query --use_legacy_sql=false < schema.sql
+   ```
+   The statements are transpiled from the DuckDB definitions; `tests/test_bigquery_sql.py` fails if
+   any of them can't be expressed in BigQuery.
 3. Export a run from DuckDB and load it:
    ```bash
    duckdb runs/sightline.duckdb "COPY findings TO 'findings.json' (FORMAT JSON)"
@@ -83,10 +88,20 @@ The DuckDB schema uses portable types and the views use SQL (Structured Query La
    ```
    (repeat per table, or replace `store.save` with `google-cloud-bigquery`
    `insert_rows_json` calls for streaming).
-4. Create the views from `VIEWS`, prefixing table names with `` `<project>.sightline.` ``.
-5. Point dashboards at `v_findings_by_rule`, `v_recoverable_by_service`, `v_run_cost`.
+4. Point dashboards at `v_findings_by_rule`, `v_recoverable_by_service`, `v_pay_gate`,
+   `v_alerts_by_rule`, `v_run_cost`.
 
 A `store.save` backend switch (`SIGHTLINE_STORE=bigquery`) is not implemented yet.
+
+## Scheduled audits
+
+```cron
+*/10 * * * *  cd /srv/sightline && uv run sightline watch /srv/inbox --once --fail-on-new || notify-oncall
+```
+
+- Each pass audits the whole folder and alerts only on new fingerprints, so it is safe to re-run.
+- Alerts: `alerts` table and `runs/alerts.jsonl`. Delete a row from `alerts` to re-alert on it.
+- Before paying a batch: `uv run sightline paycheck /srv/inbox/* --claims claims.csv`.
 
 ## Releasing
 

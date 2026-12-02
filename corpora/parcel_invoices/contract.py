@@ -45,6 +45,9 @@ class RateAgreement:
     listed_accessorials: list[str] = field(default_factory=lambda: ["RESIDENTIAL", "ADDRESS CORRECTION", "FUEL"])
     source_file: str = ""
     citations: dict[str, TermCitation] = field(default_factory=dict)
+    # Days after the invoice date within which a billing dispute must be raised.
+    # Optional: None when the agreement states no window.
+    dispute_days: int | None = None
 
     # --- deterministic pricing -------------------------------------------
     def zone_for(self, dest_zip: str) -> int | None:
@@ -108,6 +111,10 @@ def verify_terms(terms: RateAgreement, pages: dict[int, str]) -> list[str]:
         "address_correction_fee": f"${terms.address_correction_fee}",
         "dim_divisor": str(terms.dim_divisor),
     }
+    if terms.dispute_days is not None:
+        if not (1 <= terms.dispute_days <= 730):
+            errs.append(f"dispute_days out of range: {terms.dispute_days}")
+        scalars["dispute_days"] = f"{terms.dispute_days} days"
     for key, literal in scalars.items():
         cit = terms.citations.get(key)
         if cit is None or literal not in cit.text:
@@ -166,6 +173,13 @@ def parse_rate_agreement(path: Path) -> tuple[RateAgreement, dict[int, str]]:
     m, p, line = _find(pages, r"divisor[^0-9]*([0-9]{3})")
     divisor = int(m.group(1))
     cites["dim_divisor"] = TermCitation(p, line)
+    dispute_days = None
+    try:
+        m, p, line = _find(pages, r"disputes?\b.*?within\s+([0-9]{1,3})\s+days")
+        dispute_days = int(m.group(1))
+        cites["dispute_days"] = TermCitation(p, line)
+    except ValueError:
+        pass  # optional clause: no window stated
     m, p, line = _find(pages, r"origin.*?ZIP3\s+([0-9]{3})")
     origin = m.group(1)
 
@@ -184,5 +198,5 @@ def parse_rate_agreement(path: Path) -> tuple[RateAgreement, dict[int, str]]:
                 lo, hi = (int(x) for x in re.findall(r"\d{3}", r[0])[:2])
                 chart.append((lo, hi, int(r[1])))
     terms = RateAgreement(origin, fuel, resi, adcorr, divisor, chart, list_rates, discounts,
-                          source_file=path.name, citations=cites)
+                          source_file=path.name, citations=cites, dispute_days=dispute_days)
     return terms, pages

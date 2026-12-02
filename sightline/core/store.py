@@ -36,6 +36,13 @@ TABLES = {
     "rejected_mappings": "run_id VARCHAR, file VARCHAR, proposed_by VARCHAR, errors_json VARCHAR",
     "llm_calls": "run_id VARCHAR, agent VARCHAR, provider VARCHAR, model VARCHAR, calls INTEGER, "
                  "tokens_in INTEGER, tokens_out INTEGER, cost_usd DOUBLE",
+    # one row per distinct problem ever alerted (see sightline/core/watch.py)
+    "alerts": "fingerprint VARCHAR, corpus VARCHAR, rule VARCHAR, title VARCHAR, classification VARCHAR, "
+              "amount_usd DOUBLE, first_run_id VARCHAR, first_seen VARCHAR",
+    # one row per invoice per pay-gate run (see corpora/parcel_invoices/paygate.py)
+    "pay_decisions": "run_id VARCHAR, invoice_id VARCHAR, file VARCHAR, invoice_date VARCHAR, "
+                     "decision VARCHAR, stated_total DOUBLE, withheld_usd DOUBLE, pay_now DOUBLE, "
+                     "dispute_by VARCHAR, claims INTEGER, reviews INTEGER",
 }
 
 # Portable SQL: runs unchanged on DuckDB and BigQuery (prefix tables with
@@ -53,6 +60,17 @@ VIEWS = {
         JOIN invoice_lines l ON l.run_id = c.run_id AND l.file = c.file AND l.location = c.location
         WHERE f.classification = 'verifiable'
         GROUP BY l.run_id, l.service""",
+    "v_alerts_by_rule": """
+        SELECT corpus, rule, classification, COUNT(*) AS alerts,
+               ROUND(COALESCE(SUM(amount_usd), 0), 2) AS amount_usd, MIN(first_seen) AS first_seen,
+               MAX(first_seen) AS last_seen
+        FROM alerts GROUP BY corpus, rule, classification""",
+    "v_pay_gate": """
+        SELECT run_id, decision, COUNT(*) AS invoices,
+               ROUND(COALESCE(SUM(stated_total), 0), 2) AS stated_usd,
+               ROUND(COALESCE(SUM(withheld_usd), 0), 2) AS withheld_usd,
+               ROUND(COALESCE(SUM(pay_now), 0), 2) AS pay_now_usd, SUM(claims) AS claims
+        FROM pay_decisions GROUP BY run_id, decision""",
     "v_run_cost": """
         SELECT run_id, SUM(calls) AS calls, SUM(tokens_in) AS tokens_in,
                SUM(tokens_out) AS tokens_out, ROUND(SUM(cost_usd), 6) AS cost_usd
@@ -99,3 +117,38 @@ def save(result: AuditResult, created_at: str, invoice_lines: list[dict] | None 
                     [rid, u["agent"], u["provider"], u["model"], u["calls"], u["tokens_in"], u["tokens_out"],
                      u["cost_usd"]])
     con.close()
+
+
+def save_pay_decisions(run_id: str, decisions: list, path: Path | None = None) -> None:
+    con = connect(path)
+    for d in decisions:
+        f = lambda v: None if v is None else float(v)  # noqa: E731
+        con.execute("INSERT INTO pay_decisions VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    [run_id, d.invoice_id, d.file, d.invoice_date, d.decision, f(d.stated_total),
+                     f(d.withheld_verifiable + d.withheld_judgment), f(d.pay_now), d.dispute_by,
+                     len(d.claims), len(d.reviews)])
+    con.close()
+
+
+def export_sql(dialect: str = "bigquery", dataset: str = "") -> str:
+    """CREATE TABLE and CREATE VIEW statements for another warehouse,
+    transpiled from the DuckDB definitions above. ``dataset`` (e.g.
+    ``my-project.sightline``) prefixes every table name. Raises if any
+    statement uses something the target dialect cannot express."""
+    import sqlglot
+    from sqlglot import exp
+    from sqlglot.errors import ErrorLevel
+
+    def qualify(sql: str) -> str:
+        tree = sqlglot.parse_one(sql, read="duckdb")
+        if dataset:
+            for t in tree.find_all(exp.Table):
+                t.set("this", exp.to_identifier(f"{dataset}.{t.name}", quoted=True))
+                t.set("db", None)
+                t.set("catalog", None)
+        return tree.sql(dialect=dialect, unsupported_level=ErrorLevel.RAISE, pretty=True)
+
+    out = [f"-- Sightline schema for {dialect}, generated from sightline/core/store.py"]
+    out += [qualify(f"CREATE TABLE IF NOT EXISTS {n} ({cols})") + ";" for n, cols in TABLES.items()]
+    out += [qualify(f"CREATE OR REPLACE VIEW {n} AS {sql}") + ";" for n, sql in VIEWS.items()]
+    return "\n\n".join(out) + "\n"

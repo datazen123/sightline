@@ -17,3 +17,14 @@ button { padding: 8px 14px; border-radius: 8px; border: 1px solid var(--line); b
 .badge.verifiable { color: var(--ok); } .badge.judgment_required { color: var(--judg); }
 .card.judgment_required { border-left: 4px solid var(--judg); } .card.verifiable { border-left: 4px solid var(--ok); }
 .error { color: var(--err); } .note { white-space: pre-wrap; } code { word-break: break-all; }
+.actions{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+button.secondary{background:transparent;color:inherit;border:2px solid currentColor}
+label.inline{display:flex;gap:6px;align-items:center;font-weight:400}
+.gate h2{margin:0 0 4px}
+.scroll{overflow-x:auto}
+.gate table{border-collapse:collapse;width:100%;min-width:520px}
+.gate td,.gate th{text-align:left;padding:6px 8px;border-bottom:1px solid #8884;white-space:nowrap}
+.gate td.n{text-align:right;font-variant-numeric:tabular-nums}
+.badge.SHORT-PAY{background:#fde68a;color:#111}.badge.APPROVE{background:#bbf7d0;color:#111}.badge.HOLD{background:#fecaca;color:#111}
+.claims{padding-left:18px}
+label.inline input{display:inline;margin:0}

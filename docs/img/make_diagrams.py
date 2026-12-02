@@ -491,10 +491,33 @@ def d_floor(t):
                 ], labels={3: ["accept", "decline"]})
 
 
+def d_paygate(t):
+    """Custom wiring: the second decision branches from the right-hand box only."""
+    c = Canvas(t)
+    c.title("Pay gate: decide before you pay", "Every dollar withheld is computed by code and cited.")
+    c.legend(["code", "reject", "out"])
+    r1 = c.row([{"text": "Invoice + audit findings + contract dispute window", "kind": "input"}])
+    c.gap(46)
+    r2 = c.row([{"text": "Rows and stated total reconcile to the cent?", "kind": "code", "tag": "Code check",
+                 "decision": True}])
+    c.gap(46)
+    r3 = c.row([{"text": "HOLD: nobody pays until a person looks", "kind": "reject"},
+                {"text": "Overcharges billed on this invoice?", "kind": "code", "decision": True}])
+    c.gap(46)
+    r4 = c.row([{"text": "APPROVE: pay the stated total", "kind": "out"},
+                {"text": "SHORT-PAY: stated minus overcharges; claim each by the deadline", "kind": "out"}])
+    connect(c, r1, r2)
+    connect(c, r2, r3, ["no", "yes"])
+    connect(c, [r3[1]], r4, ["none", "some"])
+    return c.svg("Pay gate: if the file does not reconcile, hold it. If it does and nothing was overbilled, "
+                 "approve. If something was overbilled, short-pay and claim it.")
+
+
 DIAGRAMS = {
     "overview": d_overview, "read-check": d_read_check, "explain": d_explain,
     "overbilling": d_overbilling, "glossary": d_glossary, "architecture": d_architecture,
     "runbook": d_runbook, "agents": d_agents, "problem": d_problem, "floor": d_floor,
+    "paygate": d_paygate,
 }
 
 if __name__ == "__main__":

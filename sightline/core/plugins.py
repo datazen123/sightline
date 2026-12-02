@@ -53,7 +53,7 @@ class CorpusPlugin:
 
     def match_key(self, finding: Finding) -> set[str]:
         """Identifiers the eval uses to match a finding to a seeded issue."""
-        return {str(v) for v in finding.keys.values() if not isinstance(v, list)} | {
+        return {str(v) for v in finding.keys.values() if not isinstance(v, list | dict)} | {
             str(x) for v in finding.keys.values() if isinstance(v, list) for x in v
         }
 
