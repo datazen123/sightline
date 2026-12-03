@@ -34,6 +34,19 @@ jobs:
         run: uv run sightline scenario gri --pct 5.9
       - name: DIM scenario smoke test
         run: uv run sightline scenario dim --divisor 166
+      - name: Target-price bidding smoke test
+        run: uv run sightline scenario floor --labels 1500
+      - name: Pay gate smoke test
+        run: uv run sightline paycheck --today 2026-12-02 --claims claims.csv --no-store
+      - name: Renewal brief smoke test
+        run: uv run sightline negotiate --out brief.md
+      - name: Watch smoke test (second pass must be quiet)
+        run: |
+          mkdir inbox && cp data/parcel/* inbox/
+          uv run sightline watch inbox --once
+          uv run sightline watch inbox --once --fail-on-new
+      - name: BigQuery schema export
+        run: uv run sightline sql --dataset ci-project.sightline > schema.sql
 
   web:
     runs-on: ubuntu-latest

@@ -101,13 +101,42 @@ def main() -> int:
         print(f"{r['corpus']:<18}{r['seeded']:>7}{r['caught']:>7}{r['findings']:>9}{len(r['unmatched']):>10}"
               f"{r['precision']:>10.2f}{r['recall']:>8.2f}{r['class_accuracy']:>10.2f}"
               f"{r['amounts_ok']:>5}/{r['amounts_checked']:<3}")
+    gate_ok = True
+    if "parcel_invoices" in names:
+        gate_ok = check_pay_gate()
     OUT_DIR.mkdir(exist_ok=True)
     (OUT_DIR / "eval_results.json").write_text(json.dumps({"mode": mode, "results": results}, indent=2, default=str))
     failed = [r for r in results if r["recall"] < args.min_recall or r["precision"] < args.min_precision]
     if failed:
         print(f"\nFAIL: below threshold for {[r['corpus'] for r in failed]}")
         return 1
+    if not gate_ok:
+        print("\nFAIL: pay gate does not withhold exactly the seeded verifiable overbilling")
+        return 1
     return 0
+
+
+def check_pay_gate() -> bool:
+    """The pay gate must withhold, across all invoices, exactly the sum of the
+    seeded verifiable amounts, and pay exactly stated minus withheld on each."""
+    from decimal import Decimal
+
+    from corpora.parcel_invoices import paygate
+
+    seeded = json.loads(discover()["parcel_invoices"].seeded_issues.read_text())["issues"]
+    want = sum(Decimal(str(i["expected_amount_usd"])) for i in seeded
+               if i["classification"] == "verifiable" and i.get("expected_amount_usd") is not None)
+    _, _, decisions = paygate.run(persist=False)
+    s = paygate.summary(decisions)
+    per_invoice_ok = all(d.pay_now == d.stated_total - d.withheld_verifiable for d in decisions
+                         if d.decision != "HOLD")
+    print("\n== pay gate (parcel_invoices) ==")
+    for d in decisions:
+        print(f"{d.invoice_id:<14}{d.decision:<11}stated ${d.stated_total:,.2f}  withhold "
+              f"${d.withheld_verifiable:,.2f}  pay ${d.pay_now:,.2f}  claims {len(d.claims)}")
+    ok = s["withheld_usd"] == want and per_invoice_ok
+    print(f"withheld ${s['withheld_usd']:,.2f} vs seeded ${want:,.2f}: {'OK' if ok else 'MISMATCH'}")
+    return ok
 
 
 if __name__ == "__main__":

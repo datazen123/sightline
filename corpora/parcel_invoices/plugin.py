@@ -74,6 +74,7 @@ TITLES = {
     "repeated_address_correction": "Address correction fee billed more than once",
     "residential_fee_business_name": "Residential fee on what may be a business address",
     "unlisted_accessorial": "Charge not priced in the agreement",
+    "adjustment_without_shipment": "Adjustment for a shipment not on these invoices",
 }
 
 CONTRACT_CLAUSE = {
@@ -81,6 +82,45 @@ CONTRACT_CLAUSE = {
     "residential_fee_business_name": "residential_fee", "repeated_address_correction": "address_correction_fee",
     "billed_weight_exceeds_billable": "dim_divisor",
 }
+
+
+def allocate(h: rules.Hit) -> dict[str, Decimal]:
+    """Which invoice each dollar of a verifiable overcharge was billed on.
+
+    The pay gate short-pays each invoice by exactly what it overbilled, so a
+    duplicate belongs to the invoice that repeated the charge (not the first),
+    and a repeated address correction belongs to the invoices that repeated it.
+    Every other rule is billed on the line(s) it cites. Allocations always sum
+    to the finding's amount; tests hold that invariant.
+    """
+    if h.amount is None:
+        return {}
+    if h.rule == "duplicate_tracking":
+        return {h.lines[-1].get("_invoice_id") or "": h.amount}
+    out: dict[str, Decimal] = {}
+    if h.rule == "repeated_address_correction":
+        for ln in h.lines[1:]:
+            k = ln.get("_invoice_id") or ""
+            out[k] = out.get(k, Decimal(0)) + ln["address_correction_fee"]
+        return out
+    if h.rule == "fuel_rate_mismatch":
+        return {h.keys.get("invoice_id") or "": h.amount}
+    return {h.lines[0].get("_invoice_id") or "": h.amount}
+
+
+def in_question(h: rules.Hit) -> Decimal | None:
+    """For judgment items: the charge a person is being asked to accept or
+    reject. Code reads it off the line; nothing is estimated."""
+    if h.classification != "judgment_required":
+        return None
+    ln = h.lines[0]
+    if h.rule == "residential_fee_business_name":
+        return ln["residential_fee"]
+    if h.rule == "unlisted_accessorial":
+        return ln["other_charge"]
+    if h.rule == "adjustment_without_shipment":
+        return ln["total"] if ln["total"] > 0 else Decimal(0)
+    return None
 
 
 def _snippet(ln) -> str:
@@ -95,7 +135,9 @@ def template(f: Finding) -> tuple[str, str]:
     trk = ", ".join(f.keys.get("tracking_numbers", [])) or f.keys.get("invoice_id", "")
     expl = {
         "duplicate_tracking": f"{trk} appears on invoice {x.get('first_invoice')} and again on "
-                              f"{x.get('repeat_invoice')}. A package ships once, so the repeat ({amt}) is a duplicate.",
+                              f"{x.get('repeat_invoice')}. A package ships once, so the repeat is a duplicate"
+                              + (f"; {x.get('already_credited')} was already credited, so {amt} is still owed back."
+                                 if x.get("already_credited") else f" ({amt})."),
         "line_total_mismatch": f"The line total {x.get('billed_total')} is not the sum of its charges "
                                f"({x.get('sum_of_charges')}); difference {amt}.",
         "wrong_zone": f"Destination {x.get('dest_zip')} is zone {x.get('contract_zone')} in the zone chart, but "
@@ -117,6 +159,9 @@ def template(f: Finding) -> tuple[str, str]:
         "residential_fee_business_name": f"{trk} was classed residential and charged {x.get('residential_fee')}, but "
                       f"the consignee '{x.get('recipient')}' contains '{x.get('marker')}'. It may be a home business "
                       "(fee valid) or a commercial address (fee invalid). A human should check the address.",
+        "adjustment_without_shipment": f"{trk} has an adjustment ({x.get('kind')}) of {x.get('adjustment_total')} on "
+                      f"{x.get('invoice_id')}, but no shipment line for it is on the invoices provided. It may belong "
+                      "to an earlier invoice; check that invoice before paying the charge or counting the credit.",
         "unlisted_accessorial": f"{trk} carries a {x.get('charge')} charge '{x.get('description')}' that the agreement "
                       "does not price. Clause 1.9 defers unlisted accessorials to the carrier's service guide, so "
                       "whether it is valid depends on that guide and the package.",
@@ -167,6 +212,7 @@ class ParcelInvoiceAudit(CorpusPlugin):
             self.stats.setdefault("files", []).append(
                 {"file": inv.name, "rows": len(rows), "mapping_by": mapping.proposed_by,
                  "invoice_id": mapping.control_totals.get("invoice_id"),
+                 "invoice_date": mapping.control_totals.get("invoice_date"),
                  "stated_total": mapping.control_totals.get("total_amount")})
             lines.extend(rows)
         return lines
@@ -182,6 +228,16 @@ class ParcelInvoiceAudit(CorpusPlugin):
         hits = rules.run_all(lines, terms)
         findings: list[Finding] = []
         for i, h in enumerate(hits, start=1):
+            keys = dict(h.keys)
+            alloc = allocate(h)
+            if alloc:
+                keys["billed_on"] = {k: str(v) for k, v in alloc.items()}
+            elif h.lines:
+                keys["billed_on"] = {h.lines[0].get("_invoice_id") or "": None}
+            facts = {k: (str(v) if isinstance(v, Decimal) else v) for k, v in h.facts.items()}
+            q = in_question(h)
+            if q is not None:
+                facts["amount_in_question"] = str(q)
             cites = [Citation(file=ln["_file"], location=ln["_location"], snippet=_snippet(ln)) for ln in h.lines[:5]]
             clause = CONTRACT_CLAUSE.get(h.rule)
             if clause and clause in terms.citations:
@@ -189,12 +245,14 @@ class ParcelInvoiceAudit(CorpusPlugin):
                 cites.append(Citation(file=terms.source_file, location=f"page {c.page}", snippet=c.text))
             if h.rule == "wrong_zone":
                 cites.append(Citation(file=terms.source_file, location="Schedule C", snippet="zone chart"))
+            if h.rule in ("missed_discount", "rate_mismatch"):
+                cites.append(Citation(file=terms.source_file, location="Schedule A/B",
+                                      snippet="list rates less contract discount"))
             findings.append(Finding(
                 id=f"P{i:03d}", corpus=self.config.name, rule=h.rule, title=TITLES.get(h.rule, h.rule),
                 severity=h.severity, classification=h.classification,
                 amount_usd=None if h.amount is None else float(h.amount),
-                facts={k: (str(v) if isinstance(v, Decimal) else v) for k, v in h.facts.items()},
-                keys=h.keys, citations=cites,
+                facts=facts, keys=keys, citations=cites,
             ))
         self.stats["lines"] = len(lines)
         self.stats["recoverable_usd"] = round(sum(f.amount_usd or 0 for f in findings

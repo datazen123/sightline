@@ -63,6 +63,9 @@ def main() -> int:
         tmp = Path(d)
         build(tmp)
         result, plugin = run_audit("parcel_invoices", sorted(tmp.iterdir()), persist=False)
+        from corpora.parcel_invoices import paygate
+
+        _, _, decisions = paygate.run(sorted(tmp.iterdir()), persist=False)
     print(f"mode: {detect_provider()}")
     print("files accepted:", [f["file"] + f" ({f['mapping_by']})" for f in plugin.stats.get("files", [])])
     print("files rejected:", plugin.stats.get("files_rejected", []))
@@ -74,6 +77,15 @@ def main() -> int:
         caught += hit
         print(f"  {'CAUGHT' if hit else 'MISSED':<7} {issue['id']:<28} ({issue['file']})")
     print(f"recall under stress: {caught}/{len(seeded)}  findings: {len(result.findings)}")
+    print("pay gate under stress (an unverifiable file is held, never paid):")
+    for d in decisions:
+        pay = "-" if d.pay_now is None else f"${d.pay_now:,.2f}"
+        print(f"  {d.invoice_id:<18}{d.decision:<11}pay {pay}")
+    held = {d.file for d in decisions if d.decision == "HOLD"}
+    rejected = set(plugin.stats.get("files_rejected", []))
+    if held != rejected:
+        print(f"FAIL: held {sorted(held)} but rejected {sorted(rejected)}")
+        return 1
     return 0
 
 
