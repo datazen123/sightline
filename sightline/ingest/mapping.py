@@ -143,6 +143,8 @@ def _fits(spec: FieldSpec, header: str, values: list[str]) -> bool:
     if not v:
         return False
     if spec.type == "date":
+        if not all(_abbreviates(header, FieldSpec(t, "str")) for t in toks):
+            return False
         try:
             return all(datetime.strptime(x, "%Y-%m-%d") for x in v)
         except ValueError:
@@ -154,8 +156,8 @@ def _fits(spec: FieldSpec, header: str, values: list[str]) -> bool:
     if "zone" in toks:
         return _abbreviates(header, spec) and all(re.fullmatch(r"\d", x) and 2 <= int(x) <= 8 for x in v)
     if "tracking" in toks:
-        return (len(set(v)) == len(v) and all(re.fullmatch(r"[A-Za-z0-9]{2,}", x) and re.search(r"\d", x)
-                                              and (re.search(r"[A-Za-z]", x) or len(x) >= 10) for x in v))
+        return all(re.fullmatch(r"[A-Za-z0-9]{2,}", x) and re.search(r"\d", x)
+                   and (re.search(r"[A-Za-z]", x) or len(x) >= 10) for x in v)
     # no content signal for this field: header abbreviation of the canonical token plus a parseable type
     ok = {"decimal": lambda: _decimals(v) is not None, "int": lambda: all(x.isdigit() for x in v)}.get(spec.type, lambda: True)
     return _abbreviates(header, spec) and ok()
@@ -204,13 +206,14 @@ def propose_by_content(table: RawTable, schema: CanonicalSchema) -> Mapping:
     if act or bil:
         free = [h for h in data if h not in used()]
         nums = {h: d for h in free if (d := _decimals([x.strip() for x in data[h]])) is not None}
-        # a numeric-looking column that fails to parse ("10 lb") might be the real one: refuse to guess
-        unparsed = any(all(re.match(r"[\s$(+\-−]*\d", x) for x in data[h] if x.strip()) and any(x.strip() for x in data[h])
-                        for h in free if h not in nums)
+        # a column that is numeric-looking ("10 lb") or only partly parseable ("n/a") might be the real one: refuse to guess
+        part = lambda h: any(_decimals([x]) is not None for x in data[h] if x.strip())  # noqa: E731
+        unparsed = any(part(h) or (any(x.strip() for x in data[h])
+                                   and all(re.match(r"[\s$(+\-−]*\d", x) for x in data[h] if x.strip()))
+                       for h in free if h not in nums)
         pairs = [] if unparsed else [
             (x, y) for x in nums for y in nums if x != y and nums[x] != nums[y]
             and all(b >= a for a, b in zip(nums[x], nums[y], strict=True))
-            and (not columns.get("actual_weight") or x == columns["actual_weight"])
             and (not columns.get("billed_weight") or y == columns["billed_weight"])]
         if len(pairs) == 1:
             known = {f.name for f in schema.fields}

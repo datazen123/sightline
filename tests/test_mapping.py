@@ -168,8 +168,18 @@ def test_content_finds_tracking_by_shape_not_note_text():
 
 
 def test_content_finds_iso_date_column():
-    t = tab(["Day", "Total"], [("2026-09-01", "5.00"), ("2026-09-02", "7.50")], "12.50")
-    assert cols(t, sch(m.FieldSpec("ship_date", "date")))["ship_date"] == "Day"
+    t = tab(["Shp Dte", "Total"], [("2026-09-01", "5.00"), ("2026-09-02", "7.50")], "12.50")
+    assert cols(t, sch(m.FieldSpec("ship_date", "date")))["ship_date"] == "Shp Dte"
+
+
+def test_content_date_needs_header_evidence_for_every_field_word():
+    t = tab(["Billing Date", "Total"], [("2026-09-01", "5.00"), ("2026-09-02", "7.50")], "12.50")
+    assert cols(t, sch(m.FieldSpec("ship_date", "date"))).get("ship_date") is None
+
+
+def test_content_tracking_may_repeat_but_is_not_guessed_from_another_column():
+    t = tab(["Pkg Ref", "Order Ref", "Total"], [("CP090001828", "ORD1", "5.00"), ("CP090001828", "ORD2", "7.50")], "12.50")
+    assert cols(t, SCHEMA).get("tracking_number") is None
 
 
 def test_content_fits_enum_and_builds_value_map():
@@ -200,6 +210,12 @@ def test_content_zone_needs_a_zone_header_not_just_small_ints():
 
 def test_content_weight_refuses_to_guess_when_a_candidate_does_not_parse():
     t = tab(["Wt", "Pcs", "Rated", "Total"], [("7.3", "30", "10 lb", "5.00"), ("22", "40", "22 lb", "7.50")], "12.50")
+    c = cols(t, sch(m.FieldSpec("actual_weight", "decimal"), m.FieldSpec("billed_weight", "decimal")))
+    assert c.get("billed_weight") is None
+
+
+def test_content_weight_refuses_to_guess_when_a_column_is_partly_unparseable():
+    t = tab(["Scale", "Rated", "Len", "Total"], [("7.3", "10", "9", "5.00"), ("8", "n/a", "21", "7.50")], "12.50")
     c = cols(t, sch(m.FieldSpec("actual_weight", "decimal"), m.FieldSpec("billed_weight", "decimal")))
     assert c.get("billed_weight") is None
 
@@ -274,7 +290,7 @@ ACC = m.CanonicalSchema("acc", [m.FieldSpec("tracking_number", "str"), m.FieldSp
 
 
 def test_unseen_headers_are_mapped_offline_and_validate():
-    t = tab(["Ref", "Day", "Kind", "Zip To", "Zne", "Gross"],
+    t = tab(["Ref", "Shp Dte", "Kind", "Zip To", "Zne", "Gross"],
             [("CP090001828", "2026-09-01", "GND", "60601", "7", "5.00"),
              ("CP090001829", "2026-09-02", "2DA", "10001", "4", "7.50"),
              ("CP090001830", "2026-09-03", "GND", "30301", "6", "10.00")], "22.50")
