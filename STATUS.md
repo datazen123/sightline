@@ -5,6 +5,7 @@ _Last updated: 2026-12-04 by the orchestrating agent_
 | Area | State | Note |
 |---|---|---|
 | Shipped this week | CTO studio installed | `studio/`, `CLAUDE.md`, `studio.config.json`; install took under 1 s plus about 3 min of config |
+| Shipped (PR pending) | #7 offline content-based column mapping | `propose_by_content` after the heuristic; stress recall measured with `uv run python eval/stress_parcel.py` (1/10 before; 1/10 after, CSV still rejected because renamed fuel/freight columns are unmapped). **Open question for a human:** may the mapper guess fee roles (fuel, residential, address fee) from value shape? Not done, so #7 is only partly closed |
 | In progress | Round 1 improvements | header-mapping robustness, prompt-injection guard, 3PL (third-party logistics) corpus, email intake |
 | Blocked | Real-model evals | no LLM (large language model) key in this environment; all scores are offline (mock provider) |
 | **Needs a human** | Merge decisions; make repo private | say "merge PR N" |
