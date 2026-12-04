@@ -834,3 +834,8 @@
 {"ts": "2026-12-04T15:24:10Z", "session": "9c9a10a9-332", "event": "PostToolUse", "agent": "main", "tool": "Edit", "target": "/home/user/sightline/.studio-pr/issue-14.md"}
 {"ts": "2026-12-04T15:24:11Z", "session": "9c9a10a9-332", "event": "PostToolUse", "agent": "main", "tool": "Bash", "target": "git commit -q -m \"docs: #14 evidence gaps status, PR notes, studio records\""}
 {"ts": "2026-12-04T15:24:11Z", "session": "9c9a10a9-332", "event": "PostToolUse", "agent": "main", "tool": "Bash", "target": "git status --short"}
+{"ts": "2026-12-04T15:24:13Z", "session": "9c9a10a9-332", "event": "PostToolUse", "agent": "main", "tool": "Bash", "target": "git add STATUS.md studio/ledger.jsonl studio/time/data"}
+{"ts": "2026-12-04T15:24:13Z", "session": "9c9a10a9-332", "event": "PostToolUse", "agent": "main", "tool": "Bash", "target": "git commit -q -m \"docs: #14 evidence gaps status and studio records\""}
+{"ts": "2026-12-04T15:24:13Z", "session": "9c9a10a9-332", "event": "PostToolUse", "agent": "main", "tool": "Bash", "target": "git status --short"}
+{"ts": "2026-12-04T15:24:15Z", "session": "9c9a10a9-332", "event": "PostToolUse", "agent": "main", "tool": "Bash", "target": "git log --stat --oneline -3"}
+{"ts": "2026-12-04T15:24:15Z", "session": "9c9a10a9-332", "event": "PostToolUse", "agent": "main", "tool": "Bash", "target": "git diff --stat"}
