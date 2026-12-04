@@ -119,10 +119,10 @@ tables was found.
 
 | Pattern | What it is | Source | Status |
 |---|---|---|---|
-| Risk definition | LLM01 Prompt Injection: inputs alter model behaviour in unintended ways; indirect injection arrives via documents | https://genai.owasp.org/llmrisk/llm01/ (2025) and https://genai.owasp.org/llm2026/llm012026-prompt-injection/ (2026) | Unverified |
+| Risk definition | LLM01 Prompt Injection: inputs alter model behaviour in unintended ways; indirect injection arrives via documents | https://genai.owasp.org/llmrisk/llm01/ (2025) and https://genai.owasp.org/llm2026/llm012026-prompt-injection/ (2026) | **Verified** (https://genai.owasp.org/llmrisk/llm01-prompt-injection/ read 2026-12-04: segregate untrusted content, validate output formats with deterministic code, least privilege, human-in-the-loop) |
 | Root cause | Instructions and data are processed together without clear separation | https://cheatsheetseries.owasp.org/cheatsheets/LLM_Prompt_Injection_Prevention_Cheat_Sheet.html | Unverified |
 | Treat all retrieved or user content as untrusted; constrain role, allowed actions and output format | Radware summary of OWASP: https://www.radware.com/cyberpedia/owasp-top-llm/ | Unverified |
-| Spotlighting: delimiting, datamarking (interleave a marker token), encoding. Authors recommend datamarking over delimiting | https://arxiv.org/abs/2403.14720 | Unverified |
+| Spotlighting: delimiting, datamarking (interleave a marker token), encoding. Authors recommend datamarking over delimiting | https://arxiv.org/abs/2403.14720 | **Verified** (abstract read 2026-12-04: attack success from >50% to <2% with GPT-family models) |
 | Reported effect: attack success from over 50% to under 2% in the authors' tests | same | Unverified |
 | Weakness: an attack string with no spaces escapes datamarking; marker may need to be randomised | same | Unverified |
 | No filter or prompt pattern eliminates the risk (secondary reports of OWASP and NIST position) | search summary | Unverified |
@@ -180,3 +180,5 @@ Applied to Sightline (design advice, not sourced):
   settings, then fetch and upgrade rows to Verified.
 - Seek an independent source for error rates (trade press, carrier filings).
 - Confirm prevalence of PDF and .eml invoices with real interviews.
+
+> Verification note: the research agent could not fetch pages from its tool. The orchestrator re-checked the two prompt-injection sources directly on 2026-12-04 and upgraded them. Everything else stays **Unverified**, especially vendor error and recovery rates.
