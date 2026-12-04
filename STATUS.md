@@ -10,6 +10,7 @@ _Last updated: 2026-12-04 by the orchestrating agent_
 | **Needs a human** | Merge decisions; make repo private | say "merge PR N" |
 | CI on main | 🟢 | 121 tests, eval 10/10 parcel, 4/4 CRE (commercial real estate) |
 | Blocked | #11 messy carrier exports | planner sized it L (~430 lines, over the 300 limit); needs a human to approve a split: A dates + banner date, B CSV reader, C XLSX header + footer total, D dims + blank-as-zero |
+| In progress | #11 slice A (dates + banner invoice date) | committed on `claude/beautiful-gates-42syje-11a`, PR body in `.studio-pr/issue-11-A.md`, not pushed; ~120 prod + 280 test lines (over 300 total); B, C, D still to do; needs a human to review and push |
 | Open security issues | 1 | no prompt-injection handling found in ingest (to fix in round 1) |
 
 ## Baseline (2026-12-04, offline)
