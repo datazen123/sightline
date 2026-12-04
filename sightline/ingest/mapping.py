@@ -129,9 +129,14 @@ def extract_control_totals(text: str) -> dict[str, Any]:
     return out
 
 
+_DATE_TOKEN = (r"\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{4}|\d{1,2}-[A-Za-z]{3}-\d{4}"
+               r"|[A-Za-z]{3} \d{1,2}, \d{4}|\d{4}\b")
+
+
 def _banner_date_text(text: str) -> str | None:
-    m = re.search(r"invoice date\s*[:=,]?[ \t]*([^\n]*)", text, re.I)
-    return (m.group(1).strip(" \t,") or None) if m else None
+    """The date-shaped token right after an 'Invoice Date' label, or None."""
+    m = re.search(r"invoice date\s*[:=,]?[ \t]*(" + _DATE_TOKEN + ")", text, re.I)
+    return m.group(1) if m else None
 
 
 _SLASH = re.compile(r"(\d{1,2})/(\d{1,2})/(\d{4})")
@@ -156,9 +161,12 @@ def parse_date(raw: str, slash: str | None = None) -> date:
     if m:
         a, b, y = int(m.group(1)), int(m.group(2)), int(m.group(3))
         order = slash or _slash_evidence(v)
-        if order is None:
+        if order is None and not (a > 12 and b > 12 or 0 in (a, b)):
             raise ValueError(f"ambiguous date {v!r}: could be MM/DD or DD/MM")
-        return date(y, a, b) if order == "MDY" else date(y, b, a)
+        try:
+            return date(y, b, a) if order == "DMY" else date(y, a, b)
+        except ValueError:
+            raise ValueError(f"not a valid date: {v!r}") from None
     for fmt in ("%Y-%m-%d", "%d-%b-%Y", "%b %d, %Y"):
         try:
             return datetime.strptime(v, fmt).date()
@@ -294,7 +302,7 @@ def parse_money(raw: str) -> Decimal:
 def _parse(value: str, spec: FieldSpec, vmap: dict[str, str], slash: str | None = None) -> Any:
     v = value.strip()
     if v == "":
-        if spec.required and spec.default is None:
+        if spec.required:
             raise ValueError("empty")
         return spec.default
     if spec.type == "str":

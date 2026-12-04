@@ -130,6 +130,39 @@ def test_validate_ok_with_no_banner_date():
     assert run(table(["2024-03-05"])).ok
 
 
+def test_validate_ok_with_non_date_banner_text():
+    res = run(table(["2024-03-05"], banner="Invoice Date: n/a"))
+    assert res.ok, res.errors
+
+
+@pytest.mark.parametrize("banner,want", [
+    ("Invoice Date: 2024-03-05, Terms: Net 30", "2024-03-05"),
+    ("Invoice Date: 2024-03-05 | Invoice No: X1234", "2024-03-05"),
+    ("Invoice Date: Mar 5, 2024, Terms: Net 30", "2024-03-05"),
+    ("Invoice Date,05-Mar-2024,,,", "2024-03-05"),
+])
+def test_banner_date_token_only(banner, want):
+    assert m.extract_control_totals(banner)["invoice_date"] == want
+
+
+def test_validate_errors_on_bare_year_banner_with_trailing_text():
+    res = run(table(["2024-03-05"], banner="Invoice Date: 2024, Terms: Net 30"))
+    assert not res.ok and any("invoice date" in e.lower() for e in res.errors)
+
+
+@pytest.mark.parametrize("raw", ["13/13/2024", "02/30/2024", "00/05/2024"])
+def test_parse_date_invalid_slash_says_not_a_valid_date(raw):
+    with pytest.raises(ValueError, match="not a valid date") as ei:
+        m.parse_date(raw)
+    assert "ambiguous" not in str(ei.value)
+
+
+def test_required_field_with_default_and_blank_cell_is_empty_error():
+    spec = m.FieldSpec("x", "decimal", required=True, default=D(0))
+    with pytest.raises(ValueError, match="empty"):
+        m._parse("", spec, {})
+
+
 # --- blank amounts --------------------------------------------------------
 def test_blank_optional_fee_with_default_reads_zero():
     res = run(table(["2024-03-05", "2024-03-06"], fees=["", "2.00"]))
