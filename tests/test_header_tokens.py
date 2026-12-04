@@ -60,11 +60,25 @@ def test_unparseable_values_drop_header_match():
     assert cols(t)["ship_date"] is None
 
 
-def test_tied_weight_header_maps_neither():
-    t = table(["Wt (lb)"], ["7.3", "2.0"])
-    got = cols(t)
-    assert got["actual_weight"] is None
-    assert got["billed_weight"] is None
+def test_tied_header_maps_neither():
+    # Both fields explain "Shp Dt" equally (one specific-token overlap each), so neither may win.
+    schema = m.CanonicalSchema("tie", [
+        m.FieldSpec("ship_date", "date"),
+        m.FieldSpec("departed", "date", synonyms=["ship date"]),
+    ], total_field="ship_date")
+    t = table(["Shp Dt"], ["2026-09-05", "2026-09-06"])
+    assert cols(t, schema) == {"ship_date": None, "departed": None}
+
+
+def test_invoice_date_does_not_map_to_ship_date():
+    t = table(["Invoice Date"], ["2026-09-05", "2026-09-06"])
+    assert cols(t)["ship_date"] is None
+
+
+def test_invoice_number_does_not_map_to_tracking_number():
+    for header in ("Invoice No", "Order No"):
+        t = table([header], ["INV-1001", "INV-1002"])
+        assert cols(t)["tracking_number"] is None
 
 
 def test_generic_charge_alone_maps_nothing():

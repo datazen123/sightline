@@ -125,9 +125,11 @@ def _token_pass(table: RawTable, schema: CanonicalSchema, columns: dict[str, str
     fields = [f for f in schema.fields if not columns[f.name]]
     heads = [h for h in table.header if h not in used]
     ftok = {f.name: {t for c in [f.name.replace("_", " "), *f.synonyms] for t in tokenize_header(c)[0]} for f in fields}
-    # generic tokens add to a score but cannot start one: at least one specific token must overlap
-    score = {(f.name, h): len(o) * bool(o - _GENERIC) for f in fields for h in heads
-             for o in [ftok[f.name] & _header_tokens(h) - _STOPWORDS]}
+    # generic tokens add to a score but cannot start one: at least one specific token must overlap.
+    # Every non-generic header token must be explained by the field (empty residual), so "Invoice Date" is not ship_date.
+    score = {(f.name, h): len(o) * bool(o - _GENERIC) * (not ht - _GENERIC - ftok[f.name])
+             for f in fields for h in heads
+             for ht in [_header_tokens(h) - _STOPWORDS] for o in [ftok[f.name] & ht]}
 
     def best(cands: dict[str, int]) -> str | None:
         top = sorted(cands.items(), key=lambda kv: -kv[1])[:2]
