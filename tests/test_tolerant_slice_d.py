@@ -29,7 +29,7 @@ def test_parse_dimensions_refuses_malformed(raw):
 
 def test_parse_dimensions_error_truncates_untrusted_text():
     with pytest.raises(ValueError) as ei:
-        m.parse_dimensions("z" * 500)
+        m.parse_dimensions("z" * 150)
     assert "z" * 81 not in str(ei.value)
 
 
@@ -121,7 +121,7 @@ def test_negative_optional_fee_survives_validate_unchanged():
     assert m._parse("(5.00)", spec, {}) == D("-5.00")
 
 
-def test_negative_fee_column_is_summed_as_negative_in_validate():
+def test_negative_fee_column_stays_negative_in_validate():
     res = run([["1.00", "-5.00", ""], ["1.00", "(2.50)", ""]])
     assert res.ok, res.errors
     assert [r["fee"] for r in res.rows] == [D("-5.00"), D("-2.50")]
