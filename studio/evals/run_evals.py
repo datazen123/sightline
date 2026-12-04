@@ -11,8 +11,8 @@ Cost and duration come from Claude Code's JSON output, not estimates.
 
 import argparse
 import json
-import re
 import os
+import re
 import shutil
 import subprocess
 import sys

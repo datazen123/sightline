@@ -19,7 +19,7 @@ import re
 import sys
 import time
 from collections import defaultdict
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -32,7 +32,7 @@ CATEGORIES = ["review", "decide", "fix-agent-mistake", "talk-to-founder", "other
 
 
 def now() -> str:
-    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def append(path: Path, rec: dict) -> None:
@@ -49,7 +49,7 @@ def read(path: Path, since: datetime | None = None) -> list[dict]:
         if not line.strip():
             continue
         rec = json.loads(line)
-        if since and datetime.strptime(rec["ts"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc) < since:
+        if since and datetime.strptime(rec["ts"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC) < since:
             continue
         out.append(rec)
     return out
@@ -212,8 +212,8 @@ def parse_since(s: str | None) -> datetime | None:
         return None
     m = re.fullmatch(r"(\d+)d", s)
     if m:
-        return datetime.now(timezone.utc) - timedelta(days=int(m.group(1)))
-    return datetime.fromisoformat(s).replace(tzinfo=timezone.utc)
+        return datetime.now(UTC) - timedelta(days=int(m.group(1)))
+    return datetime.fromisoformat(s).replace(tzinfo=UTC)
 
 
 def cmd_report(a) -> None:

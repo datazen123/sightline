@@ -8,10 +8,9 @@ prefix. Never logs file contents, prompts or tool output (they may contain data)
 import json
 import os
 import re
+import sys
 import time
 from pathlib import Path
-
-import sys
 
 sys.path.insert(0, str(Path(__file__).parent))
 from _common import config, project_dir, read_event  # noqa: E402
