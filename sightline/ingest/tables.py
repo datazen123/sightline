@@ -35,22 +35,83 @@ def _clean(v) -> str:
     return str(v).replace("\n", " ").strip()
 
 
+_DELIMS = ",;\t|"
+_SNIFF_LINES = 20
+
+
+def _is_numeric(s: str) -> bool:
+    try:
+        float(s.replace(",", ""))
+    except ValueError:
+        return False
+    return True
+
+
+def find_header_row(rows: list[list[str]]) -> int | None:
+    """Index of the first row with >=3 non-empty, non-numeric labels."""
+    for i, r in enumerate(rows):
+        labels = [c for c in (_clean(x) for x in r) if c and not _is_numeric(c)]
+        if len(labels) >= 3:
+            return i
+    return None
+
+
+def _sniff_delimiter(text: str) -> str:
+    """Pick the delimiter giving the most consistent multi-field rows (quote-aware)."""
+    sample = text.splitlines()[:_SNIFF_LINES]
+    best, best_score = ",", (0, 0)
+    for d in _DELIMS:
+        try:
+            counts = [len(r) for r in csv.reader(sample, delimiter=d) if r]
+        except csv.Error:
+            continue
+        multi = [n for n in counts if n >= 2]
+        if not multi:
+            continue
+        modal = max(set(multi), key=lambda n: (multi.count(n), n))
+        score = (multi.count(modal), modal)
+        if score > best_score:
+            best, best_score = d, score
+    return best
+
+
 def read_csv(path: Path) -> RawTable:
+    text = path.read_text(errors="replace")
+    if not text.strip():
+        return RawTable(path.name, [], [], "")
+    # (physical start line, cells, is_comment) for every non-blank record
+    recs: list[tuple[int, list[str], bool]] = []
+    reader = csv.reader(text.splitlines(keepends=True), delimiter=_sniff_delimiter(text))
+    prev = 0
+    try:
+        for rec in reader:
+            start, prev = prev + 1, reader.line_num
+            cells = [_clean(c) for c in rec]
+            if not any(cells):
+                continue
+            recs.append((start, cells, cells[0].startswith("#")))
+    except csv.Error:
+        pass  # keep what parsed cleanly; never crash on hostile input
+    body = [r[1] for r in recs if not r[2]]
+    h = find_header_row(body)
+    if h is None:
+        h = 0 if body else None
     context: list[str] = []
-    header: list[str] | None = None
+    header: list[str] = []
     rows: list[RawRow] = []
-    with path.open(newline="") as f:
-        for lineno, rec in enumerate(csv.reader(f), start=1):
-            if not rec or all(not c.strip() for c in rec):
-                continue
-            if rec[0].lstrip().startswith("#"):
-                context.append(",".join(rec).lstrip("# ").strip())
-                continue
-            if header is None:
-                header = [_clean(c) for c in rec]
-                continue
-            rows.append(RawRow(f"row {lineno}", [_clean(c) for c in rec]))
-    return RawTable(path.name, header or [], rows, "\n".join(context))
+    seen = -1  # index among non-comment records
+    for start, cells, is_comment in recs:
+        if is_comment:
+            context.append(",".join(c for c in cells if c).lstrip("# ").strip())
+            continue
+        seen += 1
+        if seen == h:
+            header = cells
+        elif h is None or seen < h:
+            context.append(",".join(c for c in cells if c))
+        else:
+            rows.append(RawRow(f"row {start}", cells))
+    return RawTable(path.name, header, rows, "\n".join(context))
 
 
 def read_xlsx(path: Path) -> RawTable:
