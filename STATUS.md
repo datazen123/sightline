@@ -5,7 +5,7 @@ _Last updated: 2026-12-04 by the orchestrating agent_
 | Area | State | Note |
 |---|---|---|
 | Shipped this week | CTO studio installed | `studio/`, `CLAUDE.md`, `studio.config.json`; install took under 1 s plus about 3 min of config |
-| Blocked | #7 offline content-based column mapping (draft; code review still REQUEST_CHANGES after 2 loops: weight guess needs header evidence) | `propose_by_content` after the heuristic; stress recall measured with `uv run python eval/stress_parcel.py` (1/10 before; 1/10 after, CSV still rejected because renamed fuel/freight columns are unmapped). **Open question for a human:** may the mapper guess fee roles (fuel, residential, address fee) from value shape? Not done, so #7 is only partly closed |
+| Blocked | #7 offline content-based column mapping (draft; weight header evidence applied, fee roles need header tokens; code review REQUEST_CHANGES after loop limit: tracking column guessed from value shape alone; security review not run) | `propose_by_content` after the heuristic; stress recall 1/10 before and 1/10 after (5/10 target not reached; CSV still rejected, `ship_date` and `zone` unmapped). **Needs a human:** take over the tracking-evidence fix or allow another loop |
 | In progress | Round 1 improvements | header-mapping robustness, prompt-injection guard, 3PL (third-party logistics) corpus, email intake |
 | Blocked | Real-model evals | no LLM (large language model) key in this environment; all scores are offline (mock provider) |
 | **Needs a human** | Merge decisions; make repo private | say "merge PR N" |

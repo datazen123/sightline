@@ -166,10 +166,13 @@ def _fits(spec: FieldSpec, header: str, values: list[str]) -> bool:
 def propose_by_content(table: RawTable, schema: CanonicalSchema) -> Mapping:
     """Offline proposer for unseen headers: run the heuristic, then fill still-unmapped required fields
     from what the column values look like. Two equally good columns for a field means no guess;
-    ``validate`` stays the gate. Fee roles (fuel, residential, ...) are deliberately not guessed."""
+    ``validate`` stays the gate. Fee roles (fuel, residential, ...) need header-token evidence plus
+    parseable values; value shape alone never maps one."""
     base = propose_heuristic(table, schema)
     columns, value_maps = dict(base.columns), {k: dict(v) for k, v in base.value_maps.items()}
-    data = {h: [r.values[i] if i < len(r.values) else "" for r in table.rows] for i, h in enumerate(table.header)}
+    data: dict[str, list[str]] = {}
+    for i, h in enumerate(table.header):  # mappings are keyed by header name; first duplicate wins, as in header.index
+        data.setdefault(h, [r.values[i] if i < len(r.values) else "" for r in table.rows])
     used = lambda: {c for c in columns.values() if c}  # noqa: E731
     money = lambda h: (d := [x.strip() for x in data[h] if x.strip()]) and all(  # noqa: E731
         _MONEY_SHAPE.search(x) for x in d) and _decimals(d) is not None
@@ -204,8 +207,21 @@ def propose_by_content(table: RawTable, schema: CanonicalSchema) -> Mapping:
     # billed weight is never below actual weight: accept only a single column pair that satisfies it
     act, bil = weights["actual"], weights["billed"]
     if act or bil:
-        free = [h for h in data if h not in used()]
-        nums = {h: d for h in free if (d := _decimals([x.strip() for x in data[h]])) is not None}
+        # weight evidence must be in the header (weight, wt, wgt, lb, lbs, kg); value shape alone is not enough
+        free = [h for h in data if h not in used() and any(
+            t in {"wt", "lb", "lbs", "kg"} or _abbreviates(t, FieldSpec("weight", "str")) for t in _tokens(h))]
+        pre_a, pre_b = columns.get("actual_weight"), columns.get("billed_weight")
+
+        def numeric(h):  # per-row Decimal (None for blank cells); None if no cell or any non-blank cell fails to parse
+            cells = [x.strip() for x in data[h]]
+            parsed = _decimals([x for x in cells if x])
+            if not parsed:
+                return None
+            it = iter(parsed)
+            return [next(it) if x else None for x in cells]
+
+        # a header-mapped weight column stays in play so any pair is checked against it
+        nums = {h: d for h in [*free, *(c for c in (pre_a, pre_b) if c in data)] if (d := numeric(h)) is not None}
         # a column that is numeric-looking ("10 lb") or only partly parseable ("n/a") might be the real one: refuse to guess
         part = lambda h: any(_decimals([x]) is not None for x in data[h] if x.strip())  # noqa: E731
         unparsed = any(part(h) or (any(x.strip() for x in data[h])
@@ -213,8 +229,8 @@ def propose_by_content(table: RawTable, schema: CanonicalSchema) -> Mapping:
                        for h in free if h not in nums)
         pairs = [] if unparsed else [
             (x, y) for x in nums for y in nums if x != y and nums[x] != nums[y]
-            and all(b >= a for a, b in zip(nums[x], nums[y], strict=True))
-            and (not columns.get("billed_weight") or y == columns["billed_weight"])]
+            and all(b >= a for a, b in zip(nums[x], nums[y], strict=True) if a is not None and b is not None)
+            and (not pre_a or x == pre_a) and (not pre_b or y == pre_b)]
         if len(pairs) == 1:
             known = {f.name for f in schema.fields}
             for name, col in (("actual_weight", pairs[0][0]), ("billed_weight", pairs[0][1])):

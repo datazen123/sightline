@@ -208,20 +208,71 @@ def test_content_zone_needs_a_zone_header_not_just_small_ints():
                        m.FieldSpec("zone", "int"))).get("zone") is None
 
 
+WEIGHTS = sch(m.FieldSpec("actual_weight", "decimal"), m.FieldSpec("billed_weight", "decimal"))
+
+
+def test_content_weight_needs_weight_evidence_in_the_header():
+    t = tab(["Tracking", "Pcs", "Lbs", "Total"], [("CP1", "2", "10", "5.00"), ("CP2", "3", "22", "7.50")], "12.50")
+    c = cols(t, WEIGHTS)
+    assert c.get("actual_weight") is None and c.get("billed_weight") is None
+
+
+def test_content_weight_pair_needs_two_evidence_columns():
+    t = tab(["Pcs", "Wt", "Total"], [("2", "10", "5.00"), ("3", "22", "7.50")], "12.50")
+    c = cols(t, WEIGHTS)
+    assert c.get("actual_weight") is None and c.get("billed_weight") is None
+
+
+def test_content_fee_is_not_guessed_from_value_shape_alone():
+    # Misc is the only unmapped money column, so it is the sole candidate for fuel; it must still be refused
+    t = tab(["Tracking", "Freight", "Misc", "Total"], [("T1", "4.00", "1.00", "5.00"), ("T2", "5.50", "2.00", "7.50")], "12.50")
+    c = cols(t, ARITH)
+    assert c["freight"] == "Freight" and c.get("fuel") is None
+
+
 def test_content_weight_refuses_to_guess_when_a_candidate_does_not_parse():
-    t = tab(["Wt", "Pcs", "Rated", "Total"], [("7.3", "30", "10 lb", "5.00"), ("22", "40", "22 lb", "7.50")], "12.50")
+    # without the refusal, Wt/Lbs would be the single valid pair and Lbs would become billed weight
+    t = tab(["Wt", "Pcs", "Billed Wt", "Lbs", "Total"],
+            [("7.3", "30", "10 lb", "8", "5.00"), ("22", "40", "22 lb", "25", "7.50")], "12.50")
     c = cols(t, sch(m.FieldSpec("actual_weight", "decimal"), m.FieldSpec("billed_weight", "decimal")))
     assert c.get("billed_weight") is None
 
 
 def test_content_weight_refuses_to_guess_when_a_column_is_partly_unparseable():
-    t = tab(["Scale", "Rated", "Len", "Total"], [("7.3", "10", "9", "5.00"), ("8", "n/a", "21", "7.50")], "12.50")
+    t = tab(["Wt", "Billed Wt", "Len", "Lbs", "Total"],
+            [("7.3", "10", "9", "9", "5.00"), ("8", "n/a", "21", "25", "7.50")], "12.50")
     c = cols(t, sch(m.FieldSpec("actual_weight", "decimal"), m.FieldSpec("billed_weight", "decimal")))
     assert c.get("billed_weight") is None
 
 
+def test_content_weight_pair_skips_blank_cells():
+    t = tab(["Wt", "Billed Wt", "Total"], [("7.3", "10", "5.00"), ("", "22", "7.50")], "12.50")
+    c = cols(t, WEIGHTS)
+    assert (c["actual_weight"], c["billed_weight"]) == ("Wt", "Billed Wt")
+
+
+def test_content_weight_pair_must_respect_a_premapped_actual_weight():
+    # Actual Weight (30, 40) is mapped by header; billed must be >= it, so neither Wt X nor Wt Y qualifies
+    t = tab(["Actual Weight", "Wt X", "Wt Y", "Total"], [("30", "5", "8", "5.00"), ("40", "6", "9", "7.50")], "12.50")
+    c = cols(t, WEIGHTS)
+    assert c["actual_weight"] == "Actual Weight" and c.get("billed_weight") is None
+
+
+def test_content_weight_pair_uses_a_premapped_actual_weight_as_the_actual_column():
+    t = tab(["Actual Weight", "Wt X", "Wt Y", "Total"], [("3", "5", "1", "5.00"), ("4", "6", "2", "7.50")], "12.50")
+    c = cols(t, WEIGHTS)
+    assert c["actual_weight"] == "Actual Weight" and c["billed_weight"] == "Wt X"
+
+
+def test_content_weight_pair_must_respect_a_premapped_billed_weight():
+    # Billed Weight (30, 40) is mapped by header; both Wt X and Wt Y fit below it, so there is no single answer
+    t = tab(["Billed Weight", "Wt X", "Wt Y", "Total"], [("30", "5", "1", "5.00"), ("40", "6", "2", "7.50")], "12.50")
+    c = cols(t, WEIGHTS)
+    assert c["billed_weight"] == "Billed Weight" and c.get("actual_weight") is None
+
+
 def test_content_weight_only_writes_fields_in_the_schema():
-    t = tab(["Scale", "Rated", "Total"], [("7.3", "10", "5.00"), ("22", "22", "7.50")], "12.50")
+    t = tab(["Wt", "Lbs", "Total"], [("7.3", "10", "5.00"), ("22", "22", "7.50")], "12.50")
     assert "billed_weight" not in cols(t, sch(m.FieldSpec("actual_weight", "decimal")))
 
 
@@ -232,9 +283,9 @@ def test_content_reads_abbreviated_headers_from_canonical_tokens():
 
 
 def test_content_billed_weight_is_never_below_actual():
-    t = tab(["Scale", "Rated", "Total"], [("7.3", "10", "5.00"), ("22", "22", "7.50")], "12.50")
+    t = tab(["Wt", "Billed Wt", "Total"], [("7.3", "10", "5.00"), ("22", "22", "7.50")], "12.50")
     c = cols(t, sch(m.FieldSpec("actual_weight", "decimal"), m.FieldSpec("billed_weight", "decimal")))
-    assert (c["actual_weight"], c["billed_weight"]) == ("Scale", "Rated")
+    assert (c["actual_weight"], c["billed_weight"]) == ("Wt", "Billed Wt")
 
 
 AMBIG = tab(["Tracking", "A", "B"], [("T1", "10.00", "10.00"), ("T2", "20.00", "20.00")], "30.00")
@@ -258,14 +309,16 @@ ARITH = m.CanonicalSchema("s", [m.FieldSpec("tracking_number", "str", synonyms=[
                                 m.FieldSpec("fuel", "decimal"), m.FieldSpec("total", "decimal")], "total")
 
 
-def arith_table(stated, bump=None):
+def arith_table(stated, bump=None, other=False):
     # Gross = Freight + Fuel on every row: (10+i) + 1.00 = 11+i; sum over i<100 is 6050.00
-    rows = [(f"T{i}", f"{10 + i}.00", "1.00", f"{11 + i + (5 if i == bump else 0)}.00") for i in range(100)]
-    return tab(["Tracking", "Freight", "Fuel", "Gross"], rows, stated)
+    rows = [(f"T{i}", f"{10 + i}.00", "1.00", f"{11 + i + (5 if i == bump else 0)}.00", *(["3.00"] if other else []))
+            for i in range(100)]
+    return tab(["Tracking", "Freight", "Fuel", "Gross", *(["Other"] if other else [])], rows, stated)
 
 
 def test_content_total_tolerates_one_percent_arithmetic_disagreement():
-    t = arith_table("6055.00", bump=50)  # 99 of 100 rows agree: 0.99 >= 0.95
+    # Other is a second total candidate, so the arithmetic filter runs: Gross agrees on 99/100 rows, Other on none
+    t = arith_table("6055.00", bump=50, other=True)
     mp = m.propose_by_content(t, ARITH)
     assert mp.columns["total"] == "Gross" and m.validate(t, ARITH, mp).ok
 
