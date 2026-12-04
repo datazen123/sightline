@@ -35,7 +35,7 @@ REJECTION_LOG = Path(__file__).resolve().parents[2] / "runs" / "rejected_mapping
 @dataclass
 class FieldSpec:
     name: str
-    type: str  # str | int | decimal | date | enum
+    type: str  # str | int | decimal | date | enum | dimensions
     required: bool = True
     description: str = ""
     synonyms: list[str] = field(default_factory=list)
@@ -205,6 +205,25 @@ def parse_date(raw: str, slash: str | None = None) -> date:
     raise ValueError(f"not a date: {v[:80]!r}")
 
 
+_DIM_UNIT = re.compile(r"(?:in|\")\s*$", re.IGNORECASE)
+_DIM_NUM = re.compile(r"[0-9]+(?:\.[0-9]+)?")
+
+
+def parse_dimensions(raw: str) -> tuple[Decimal, Decimal, Decimal]:
+    """Split a combined 'L x W x H' cell (separator x, X or ×; optional trailing
+    in/IN/") into three positive Decimals. Anything else raises ValueError."""
+    v = raw.strip()
+    if len(v) > 200:
+        raise ValueError(f"dimensions value too long ({len(v)} chars): {v[:80]!r}")
+    parts = [p.strip() for p in re.split(r"[xX×]", _DIM_UNIT.sub("", v))]
+    if len(parts) != 3 or not all(_DIM_NUM.fullmatch(p) for p in parts):
+        raise ValueError(f"not a length x width x height value: {v[:80]!r}")
+    dims = tuple(Decimal(p) for p in parts)
+    if any(d <= 0 for d in dims):
+        raise ValueError(f"dimensions must be positive: {v[:80]!r}")
+    return dims  # type: ignore[return-value]
+
+
 MAPPING_SCHEMA = {
     "type": "object",
     "properties": {
@@ -334,7 +353,11 @@ def _parse(value: str, spec: FieldSpec, vmap: dict[str, str], slash: str | None 
     if v == "":
         if spec.required:
             raise ValueError("empty")
+        if spec.type == "decimal" and spec.default is not None:
+            return Decimal(str(spec.default))
         return spec.default
+    if spec.type == "dimensions":
+        return parse_dimensions(v)
     if spec.type == "str":
         return v
     if spec.type == "int":
@@ -395,7 +418,13 @@ def validate(table: RawTable, schema: CanonicalSchema, mapping: Mapping) -> Vali
         for f in schema.fields:
             raw = r.values[idx[f.name]] if f.name in idx and idx[f.name] < len(r.values) else ""
             try:
-                row[f.name] = _parse(raw, f, mapping.value_maps.get(f.name, {}), orders.get(f.name))
+                val = _parse(raw, f, mapping.value_maps.get(f.name, {}), orders.get(f.name))
+                if f.type == "dimensions":
+                    # one cell becomes <name>_length/_width/_height; a blank optional cell gives three Nones
+                    for part, d in zip(("length", "width", "height"), val or (None,) * 3, strict=True):
+                        row[f"{f.name}_{part}"] = d
+                else:
+                    row[f.name] = val
             except ValueError as e:
                 errors.append(f"{r.location}: field '{f.name}': {e}")
         rows.append(row)
