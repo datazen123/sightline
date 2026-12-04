@@ -356,7 +356,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         return args.fn(args)
     except ValueError as e:  # e.g. a rejected input file: report, don't traceback
-        print(f"error: {e}", file=sys.stderr)
+        print(f"error: {str(e).encode('unicode_escape').decode('ascii')}", file=sys.stderr)
         return 2
 
 

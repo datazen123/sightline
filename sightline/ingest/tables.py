@@ -10,6 +10,7 @@ import csv
 import io
 import re
 from dataclasses import dataclass, field
+from itertools import islice
 from pathlib import Path
 
 
@@ -67,7 +68,7 @@ def find_header_row(rows: list[list[str]]) -> int | None:
 
 def _sniff_delimiter(text: str) -> str:
     """Pick the delimiter giving the most consistent multi-field rows (quote-aware)."""
-    sample = text.splitlines()[:_SNIFF_LINES]
+    sample = list(islice(io.StringIO(text, newline=""), _SNIFF_LINES))
     best, best_score = ",", (0, 0)
     for d in _DELIMS:
         try:
@@ -104,19 +105,22 @@ def read_csv(path: Path) -> RawTable:
     except csv.Error as e:
         # Never return a partial table: silently dropped rows understate totals.
         raise ValueError(
-            f"{path.name}: CSV parsing stopped at the record starting on line {prev + 1} ({e}); "
+            f"{path.name!r}: CSV parsing stopped at the record starting on line {prev + 1} ({e}); "
             "later rows were not read. Fix or re-export the file."
         ) from e
-    body = [r[1] for r in recs if not r[2]]
-    h = find_header_row(body)
+    plain = [i for i, r in enumerate(recs) if not r[2]]
+    h = find_header_row([recs[i][1] for i in plain])
     if h is None:
-        h = 0 if body else None
+        h = 0 if plain else None
+    # '#' rows are comments only before the header or when they are a single cell;
+    # a multi-cell '#...' row after the header is data and must not be dropped.
+    hdr_at = plain[h] if h is not None else len(recs)
     context: list[str] = []
     header: list[str] = []
     rows: list[RawRow] = []
     seen = -1  # index among non-comment records
-    for start, cells, is_comment in recs:
-        if is_comment:
+    for i, (start, cells, hashed) in enumerate(recs):
+        if hashed and (i < hdr_at or sum(1 for c in cells if c) == 1):
             context.append(",".join(c for c in cells if c).lstrip("# ").strip())
             continue
         seen += 1
@@ -189,4 +193,4 @@ def read_any(path: Path) -> RawTable:
         return read_xlsx(path)
     if suffix == ".pdf":
         return read_pdf_table(path)
-    raise ValueError(f"Unsupported file type: {path.name}")
+    raise ValueError(f"Unsupported file type: {path.name!r}")

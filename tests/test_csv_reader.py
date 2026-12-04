@@ -131,7 +131,51 @@ def test_cli_reports_value_error_without_traceback(monkeypatch, capsys):
 
     monkeypatch.setattr(cli, "cmd_audit", boom)
     assert cli.main(["audit", "parcel_invoices"]) == 2
-    assert "inv.csv: bad" in capsys.readouterr().err
+    assert "inv.csv: bad" in capsys.readouterr().err.replace("'", "")
+
+
+def test_hash_row_after_header_stays_a_data_row(tmp_path):
+    text = "# banner, x\nTracking,Service,Weight\nA1,Ground,2\n#B2,Air,5\n# lone note\nA3,Ground,1\n"
+    t = _read(tmp_path, text)
+    assert t.header == HDR
+    assert [r.values for r in t.rows] == [["A1", "Ground", "2"], ["#B2", "Air", "5"], ["A3", "Ground", "1"]]
+    assert t.context_text == "banner,x\nlone note"
+
+
+def test_error_messages_escape_file_name(tmp_path):
+    from sightline.ingest.tables import read_any
+
+    p = tmp_path / "bad\x1b[31m.txt"
+    p.write_text("x")
+    with pytest.raises(ValueError) as ei:
+        read_any(p)
+    assert "\x1b" not in str(ei.value)
+    q = tmp_path / "e\x1b[31m.csv"
+    q.write_text('Tracking,Service,Weight\nA1,"Ground,2\n')
+    with pytest.raises(ValueError) as ei:
+        read_csv(q)
+    assert "\x1b" not in str(ei.value)
+
+
+def test_cli_error_output_is_escaped(monkeypatch, capsys):
+    from sightline import cli
+
+    def boom(_args):
+        raise ValueError("bad\x1b[31m name")
+
+    monkeypatch.setattr(cli, "cmd_audit", boom)
+    assert cli.main(["audit", "parcel_invoices"]) == 2
+    err = capsys.readouterr().err
+    assert "\x1b" not in err
+    assert "\\x1b" in err
+
+
+def test_sniff_delimiter_does_not_splitlines_whole_text(monkeypatch):
+    class Guard(str):
+        def splitlines(self, *a, **k):
+            raise AssertionError("splitlines over whole text")
+
+    assert tables._sniff_delimiter(Guard("a;b;c\n1;2;3\n")) == ";"
 
 
 def test_find_header_row_none_when_no_candidate():
