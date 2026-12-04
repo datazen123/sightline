@@ -76,6 +76,70 @@ def _norm(s: str) -> str:
     return re.sub(r"[^a-z0-9]", "", s.lower())
 
 
+_VOCAB = {
+    "trk": "tracking", "trck": "tracking", "no": "number", "num": "number", "#": "number",
+    "pkg": "package", "dt": "date", "shp": "ship", "svc": "service", "serv": "service",
+    "dest": "destination", "orig": "origin", "zn": "zone", "wt": "weight", "wgt": "weight",
+    "act": "actual", "bld": "billed", "bill": "billed", "dim": "dimensions", "dims": "dimensions",
+    "len": "length", "wid": "width", "ht": "height", "hgt": "height", "resi": "residential",
+    "res": "residential", "addr": "address", "corr": "correction", "corrn": "correction",
+    "acc": "accessorial", "accy": "accessorial", "frt": "freight", "fsc": "fuel",
+    "chg": "charge", "chrg": "charge", "amt": "amount", "desc": "description", "cnee": "consignee",
+}
+_UNIT_EVIDENCE = {"lb": "weight", "lbs": "weight", "kg": "weight", "in": "dimensions"}
+_STOPWORDS = {"to", "from", "of", "the", "a", "an", "and", "for", "in"}
+_GENERIC = {"charge", "weight"}  # shared by many fields, so alone they never decide
+
+
+def tokenize_header(h: str) -> tuple[list[str], list[str]]:
+    """Lowercase word tokens of a header (camelCase and punctuation split, '#' kept,
+    abbreviations expanded) and the bracketed unit tokens, which are not word tokens."""
+    units = [u.lower() for b in re.findall(r"\(([^)]*)\)|\[([^\]]*)\]", h) for u in re.findall(r"[A-Za-z]+", "".join(b))]
+    bare = re.sub(r"\([^)]*\)|\[[^\]]*\]", " ", h)
+    words = re.findall(r"#|[A-Z]?[a-z]+|[A-Z]+(?![a-z])|[0-9]+", bare)
+    return [_VOCAB.get(w.lower(), w.lower()) for w in words], units
+
+
+def _header_tokens(h: str) -> set[str]:
+    tokens, units = tokenize_header(h)
+    return {*tokens, *(_UNIT_EVIDENCE[u] for u in units if u in _UNIT_EVIDENCE)} - _STOPWORDS
+
+
+def _values_fit(table: RawTable, col: str, f: FieldSpec) -> bool:
+    i = table.header.index(col)
+    vals = [r.values[i] for r in table.rows if i < len(r.values) and r.values[i].strip()]
+    ok_enum = {_norm(x) for c, s in f.enum_synonyms.items() for x in (c, *s)} | {_norm(x) for x in f.enum}
+    try:
+        for v in vals:
+            if f.type == "enum" and _norm(v) in ok_enum:
+                continue
+            _parse(v, f, {})
+    except ValueError:
+        return False
+    return bool(vals)
+
+
+def _token_pass(table: RawTable, schema: CanonicalSchema, columns: dict[str, str | None], used: set[str]) -> None:
+    """Map still-unmapped fields to unused headers by token overlap: mutual unique best only, then
+    only if the column's values parse as the field type. Values alone never create a mapping."""
+    fields = [f for f in schema.fields if not columns[f.name]]
+    heads = [h for h in table.header if h not in used]
+    ftok = {f.name: {t for c in [f.name.replace("_", " "), *f.synonyms] for t in tokenize_header(c)[0]} for f in fields}
+    # generic tokens add to a score but cannot start one: at least one specific token must overlap
+    score = {(f.name, h): len(o) * bool(o - _GENERIC) for f in fields for h in heads
+             for o in [ftok[f.name] & _header_tokens(h) - _STOPWORDS]}
+
+    def best(cands: dict[str, int]) -> str | None:
+        top = sorted(cands.items(), key=lambda kv: -kv[1])[:2]
+        return top[0][0] if top and top[0][1] > 0 and (len(top) == 1 or top[1][1] < top[0][1]) else None
+
+    for f in fields:
+        h = best({h: score[f.name, h] for h in heads})
+        if h and h not in used and best({g.name: score[g.name, h] for g in fields}) == f.name and _values_fit(table, h, f):
+            columns[f.name] = h
+            used.add(h)
+
+
 def propose_heuristic(table: RawTable, schema: CanonicalSchema) -> Mapping:
     headers = {_norm(h): h for h in table.header}
     columns: dict[str, str | None] = {}
@@ -90,6 +154,7 @@ def propose_heuristic(table: RawTable, schema: CanonicalSchema) -> Mapping:
         columns[f.name] = hit
         if hit:
             used.add(hit)
+    _token_pass(table, schema, columns, used)
     value_maps: dict[str, dict[str, str]] = {}
     for f in schema.fields:
         if f.type != "enum" or not columns.get(f.name):
@@ -499,4 +564,4 @@ class MappingRejected(Exception):
 
 
 __all__ = ["FieldSpec", "CanonicalSchema", "Mapping", "validate", "ingest_table", "MappingRejected",
-           "propose_heuristic", "propose_llm", "extract_control_totals", "date"]
+           "propose_heuristic", "tokenize_header", "propose_llm", "extract_control_totals", "date"]
