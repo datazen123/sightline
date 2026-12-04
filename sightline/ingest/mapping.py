@@ -120,10 +120,51 @@ def extract_control_totals(text: str) -> dict[str, Any]:
     m = re.search(r"invoice\s*(?:no\.?|number|#)\s*[:=,]?\s*([A-Z0-9][A-Z0-9-]{3,})", text, re.I)
     if m:
         out["invoice_id"] = m.group(1)
-    m = re.search(r"invoice date\s*[:=,]?\s*(\d{4}-\d{2}-\d{2})", text, re.I)
-    if m:
-        out["invoice_date"] = m.group(1)
+    raw = _banner_date_text(text)
+    if raw:
+        try:
+            out["invoice_date"] = parse_date(raw).isoformat()
+        except ValueError:
+            pass
     return out
+
+
+def _banner_date_text(text: str) -> str | None:
+    m = re.search(r"invoice date\s*[:=,]?[ \t]*([^\n]*)", text, re.I)
+    return (m.group(1).strip(" \t,") or None) if m else None
+
+
+_SLASH = re.compile(r"(\d{1,2})/(\d{1,2})/(\d{4})")
+
+
+def _slash_evidence(v: str) -> str | None:
+    """'MDY' if the second part is >12, 'DMY' if the first is, else None."""
+    m = _SLASH.fullmatch(v.strip())
+    if not m:
+        return None
+    a, b = int(m.group(1)), int(m.group(2))
+    return "MDY" if b > 12 and a <= 12 else "DMY" if a > 12 and b <= 12 else None
+
+
+def parse_date(raw: str, slash: str | None = None) -> date:
+    """Parse YYYY-MM-DD, MM/DD/YYYY, DD-Mon-YYYY or Mon DD, YYYY. A bare year is
+    rejected. A slash date is read in the given order ('MDY' or 'DMY'); with no
+    order it must be self-resolving (a part >12), otherwise it is ambiguous and
+    raises rather than guessing."""
+    v = raw.strip()
+    m = _SLASH.fullmatch(v)
+    if m:
+        a, b, y = int(m.group(1)), int(m.group(2)), int(m.group(3))
+        order = slash or _slash_evidence(v)
+        if order is None:
+            raise ValueError(f"ambiguous date {v!r}: could be MM/DD or DD/MM")
+        return date(y, a, b) if order == "MDY" else date(y, b, a)
+    for fmt in ("%Y-%m-%d", "%d-%b-%Y", "%b %d, %Y"):
+        try:
+            return datetime.strptime(v, fmt).date()
+        except ValueError:
+            pass
+    raise ValueError(f"not a date: {v!r}")
 
 
 MAPPING_SCHEMA = {
@@ -250,7 +291,7 @@ def parse_money(raw: str) -> Decimal:
     return -abs(d) if neg else d
 
 
-def _parse(value: str, spec: FieldSpec, vmap: dict[str, str]) -> Any:
+def _parse(value: str, spec: FieldSpec, vmap: dict[str, str], slash: str | None = None) -> Any:
     v = value.strip()
     if v == "":
         if spec.required and spec.default is None:
@@ -263,12 +304,7 @@ def _parse(value: str, spec: FieldSpec, vmap: dict[str, str]) -> Any:
     if spec.type == "decimal":
         return parse_money(v)
     if spec.type == "date":
-        for fmt in ("%Y-%m-%d", "%m/%d/%Y", "%d-%b-%Y"):
-            try:
-                return datetime.strptime(v, fmt).date()
-            except ValueError:
-                pass
-        raise ValueError(f"not a date: {v!r}")
+        return parse_date(v, slash)
     if spec.type == "enum":
         canon = vmap.get(v, v)
         if canon not in spec.enum:
@@ -301,13 +337,31 @@ def validate(table: RawTable, schema: CanonicalSchema, mapping: Mapping) -> Vali
 
     # 2. row-level type checks
     idx = {f.name: table.header.index(c) for f in schema.fields if (c := mapping.columns.get(f.name))}
+    orders: dict[str, str | None] = {}
+    for f in schema.fields:
+        if f.type != "date" or f.name not in idx:
+            continue
+        vals = [r.values[idx[f.name]] for r in table.rows if idx[f.name] < len(r.values)]
+        seen = {e for v in vals if (e := _slash_evidence(v))}
+        if len(seen) == 1:
+            orders[f.name] = seen.pop()
+        elif any(_SLASH.fullmatch(v.strip()) for v in vals):
+            errors.append(f"field '{f.name}': slash dates are ambiguous (cannot tell MM/DD from DD/MM)")
+    stated = _banner_date_text(table.context_text)
+    if stated and not (mapping.control_totals or {}).get("invoice_date"):
+        try:
+            parse_date(stated)
+        except ValueError as e:
+            errors.append(f"invoice date in the document cannot be read: {e}")
+    if errors:
+        return ValidationResult(False, errors, [])
     rows: list[dict[str, Any]] = []
     for r in table.rows:
         row: dict[str, Any] = {"_file": table.source_file, "_location": r.location}
         for f in schema.fields:
             raw = r.values[idx[f.name]] if f.name in idx and idx[f.name] < len(r.values) else ""
             try:
-                row[f.name] = _parse(raw, f, mapping.value_maps.get(f.name, {}))
+                row[f.name] = _parse(raw, f, mapping.value_maps.get(f.name, {}), orders.get(f.name))
             except ValueError as e:
                 errors.append(f"{r.location}: field '{f.name}': {e}")
         rows.append(row)
