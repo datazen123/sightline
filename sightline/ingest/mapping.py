@@ -327,6 +327,7 @@ def validate(table: RawTable, schema: CanonicalSchema, mapping: Mapping) -> Vali
     for f in schema.fields:
         col = mapping.columns.get(f.name)
         if col is None:
+            # a default is only a fallback for an unmapped column; blank cells in a mapped required field still fail
             if f.required and f.default is None:
                 errors.append(f"required field '{f.name}' is not mapped")
         elif col not in table.header:
@@ -356,9 +357,14 @@ def validate(table: RawTable, schema: CanonicalSchema, mapping: Mapping) -> Vali
         elif any(_SLASH.fullmatch(v.strip()) for v in vals):
             errors.append(f"field '{f.name}': slash dates are ambiguous (cannot tell MM/DD from DD/MM)")
     stated = _banner_date_text(table.context_text)
-    if stated and not (mapping.control_totals or {}).get("invoice_date"):
+    if not (mapping.control_totals or {}).get("invoice_date"):
+        lab = re.search(r"invoice date\s*[:=,]?[ \t]*([^\n]*)", table.context_text, re.I)
+        word = re.split(r"[,|;]", lab.group(1))[0].strip() if lab else ""
         try:
-            parse_date(stated)
+            if stated:
+                parse_date(stated)
+            elif word.lower() not in ("", "-", "n/a"):
+                raise ValueError(f"unsupported format {word!r}")
         except ValueError as e:
             errors.append(f"invoice date in the document cannot be read: {e}")
     if errors:

@@ -157,6 +157,20 @@ def test_parse_date_invalid_slash_says_not_a_valid_date(raw):
     assert "ambiguous" not in str(ei.value)
 
 
+@pytest.mark.parametrize("banner", ["Invoice Date: 5 March 2024", "Invoice Date: Mar 5 2024",
+                                    "Invoice Date: soon, Terms: Net 30"])
+def test_validate_errors_on_unsupported_banner_date_text(banner):
+    res = run(table(["2024-03-05"], banner=banner))
+    assert not res.ok and any("invoice date" in e.lower() and "cannot be read" in e for e in res.errors)
+
+
+@pytest.mark.parametrize("banner", ["Invoice Date:", "Invoice Date: -", "Invoice Date: N/A, Terms: Net 30",
+                                    "Invoice Date,,,"])
+def test_validate_quiet_on_blank_or_na_banner_date(banner):
+    res = run(table(["2024-03-05"], banner=banner))
+    assert res.ok, res.errors
+
+
 def test_required_field_with_default_and_blank_cell_is_empty_error():
     spec = m.FieldSpec("x", "decimal", required=True, default=D(0))
     with pytest.raises(ValueError, match="empty"):
