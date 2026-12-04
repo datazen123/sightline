@@ -33,3 +33,11 @@
 {"ts": "2026-12-04T14:45:44Z", "issue": 11, "agent": "implementer", "model": "sonnet", "tokens": 35911, "seconds": 269, "rework": true, "findings": 0, "tests_added": 0, "verdict": null, "note": null}
 {"ts": "2026-12-04T14:47:02Z", "issue": 11, "agent": "code-reviewer", "model": "sonnet", "tokens": 23033, "seconds": 70, "rework": false, "findings": 0, "tests_added": 0, "verdict": null, "note": null}
 {"ts": "2026-12-04T14:47:02Z", "issue": 11, "agent": "security-reviewer", "model": "sonnet", "tokens": 32549, "seconds": 55, "rework": false, "findings": 0, "tests_added": 0, "verdict": null, "note": null}
+{"ts": "2026-12-04T14:52:57Z", "issue": 14, "agent": "planner", "model": "haiku", "tokens": 45627, "seconds": 87, "rework": false, "findings": 0, "tests_added": 0, "verdict": null, "note": null}
+{"ts": "2026-12-04T14:52:57Z", "issue": 14, "agent": "test-writer", "model": "sonnet", "tokens": 20761, "seconds": 38, "rework": false, "findings": 0, "tests_added": 8, "verdict": null, "note": null}
+{"ts": "2026-12-04T14:56:10Z", "issue": 14, "agent": "implementer", "model": "sonnet", "tokens": 31008, "seconds": 147, "rework": false, "findings": 0, "tests_added": 0, "verdict": null, "note": null}
+{"ts": "2026-12-04T14:57:20Z", "issue": 14, "agent": "code-reviewer", "model": "haiku", "tokens": 31937, "seconds": 65, "rework": false, "findings": 4, "tests_added": 0, "verdict": "REQUEST_CHANGES", "note": null}
+{"ts": "2026-12-04T14:59:40Z", "issue": 14, "agent": "implementer", "model": "sonnet", "tokens": 27035, "seconds": 121, "rework": true, "findings": 0, "tests_added": 0, "verdict": null, "note": null}
+{"ts": "2026-12-04T15:01:34Z", "issue": 14, "agent": "code-reviewer", "model": "haiku", "tokens": 41488, "seconds": 107, "rework": true, "findings": 6, "tests_added": 0, "verdict": "REQUEST_CHANGES", "note": null}
+{"ts": "2026-12-04T15:01:34Z", "issue": 14, "agent": "security-reviewer", "model": "haiku", "tokens": 16611, "seconds": 17, "rework": false, "findings": 3, "tests_added": 0, "verdict": "PASS", "note": null}
+{"ts": "2026-12-04T15:05:08Z", "issue": 14, "agent": "implementer", "model": "sonnet", "tokens": 37832, "seconds": 194, "rework": true, "findings": 0, "tests_added": 0, "verdict": null, "note": null}

@@ -542,3 +542,166 @@
 {"ts": "2026-12-04T14:49:07Z", "session": "d7245172-173", "event": "PostToolUse", "agent": "main", "tool": "Bash", "target": "git add STATUS.md studio/ledger.jsonl studio/time/data tests/test_tolerant_slice_d.py"}
 {"ts": "2026-12-04T14:49:09Z", "session": "d7245172-173", "event": "PostToolUse", "agent": "main", "tool": "Bash", "target": "git commit -m \"docs: #11 slice D status, review round 2 test nits, studio records\" -m \"Co-Authored-By: Claude Sonnet 5.5"}
 {"ts": "2026-12-04T14:49:13Z", "session": "d7245172-173", "event": "Stop", "agent": "main", "tool": "", "target": ""}
+{"ts": "2026-12-04T14:50:38Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "Skill", "target": "cto-studio:ship-a-feature", "ok": true}
+{"ts": "2026-12-04T14:50:40Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "Bash", "target": "git status --short | head; git branch --show-current; ls studio/agents; grep -n \"model\" studio/agents/*.md | head -20; g"}
+{"ts": "2026-12-04T14:50:46Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "cto-studio:planner", "tool": "Read", "target": "/home/user/sightline/sightline/ingest/mapping.py"}
+{"ts": "2026-12-04T14:50:46Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "cto-studio:planner", "tool": "Read", "target": "/home/user/sightline/STATUS.md"}
+{"ts": "2026-12-04T14:50:47Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "cto-studio:planner", "tool": "Glob", "target": "**/*.py"}
+{"ts": "2026-12-04T14:50:48Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "cto-studio:planner", "tool": "Read", "target": "/home/user/sightline/eval/stress_parcel.py"}
+{"ts": "2026-12-04T14:50:49Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "cto-studio:planner", "tool": "Grep", "target": "synonyms|FieldSpec\\(|ingest_table|propose_heuristic"}
+{"ts": "2026-12-04T14:51:18Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "cto-studio:planner", "tool": "Grep", "target": "^(#|Tracking|Trk|Pkg|Ship|Date|Svc|Service)"}
+{"ts": "2026-12-04T14:51:19Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "cto-studio:planner", "tool": "Glob", "target": "**/inv_2026-09.csv"}
+{"ts": "2026-12-04T14:51:19Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "cto-studio:planner", "tool": "Read", "target": "/home/user/sightline/tests/test_mapping.py"}
+{"ts": "2026-12-04T14:51:21Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "cto-studio:planner", "tool": "Read", "target": "/home/user/sightline/data/parcel/inv_2026-09.csv"}
+{"ts": "2026-12-04T14:52:12Z", "session": "08b40ac1-dfd", "event": "SubagentStop", "agent": "cto-studio:planner", "tool": "", "target": ""}
+{"ts": "2026-12-04T14:52:12Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "Agent", "target": "cto-studio:planner"}
+{"ts": "2026-12-04T14:52:17Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "cto-studio:test-writer", "tool": "Read", "target": "/home/user/sightline/tests/test_mapping.py"}
+{"ts": "2026-12-04T14:52:18Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "cto-studio:test-writer", "tool": "Grep", "target": "^def |^class |^[A-Z_]+ ="}
+{"ts": "2026-12-04T14:52:19Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "cto-studio:test-writer", "tool": "Read", "target": "/home/user/sightline/sightline/ingest/mapping.py"}
+{"ts": "2026-12-04T14:52:20Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "cto-studio:test-writer", "tool": "Grep", "target": "FieldSpec\\("}
+{"ts": "2026-12-04T14:52:21Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "cto-studio:test-writer", "tool": "Read", "target": "/home/user/sightline/corpora/parcel_invoices/plugin.py"}
+{"ts": "2026-12-04T14:52:35Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "cto-studio:test-writer", "tool": "Write", "target": "/home/user/sightline/tests/test_header_tokens.py"}
+{"ts": "2026-12-04T14:52:49Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "cto-studio:test-writer", "tool": "Bash", "target": "uv run pytest tests/test_header_tokens.py -q 2>&1 | grep -E \"^(E  |FAILED|[0-9]+ (passed|failed)|.*passed|.*failed)|^___"}
+{"ts": "2026-12-04T14:52:54Z", "session": "08b40ac1-dfd", "event": "SubagentStop", "agent": "cto-studio:test-writer", "tool": "", "target": ""}
+{"ts": "2026-12-04T14:52:54Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "Agent", "target": "cto-studio:test-writer"}
+{"ts": "2026-12-04T14:52:57Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "Bash", "target": "git add tests/test_header_tokens.py && git commit -qm \"test: #14 failing tests\n\nCo-Authored-By: Claude Sonnet 5.5 <norep"}
+{"ts": "2026-12-04T14:53:04Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "cto-studio:implementer", "tool": "Read", "target": "/home/user/sightline/sightline/ingest/mapping.py"}
+{"ts": "2026-12-04T14:53:04Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "cto-studio:implementer", "tool": "Read", "target": "/home/user/sightline/tests/test_header_tokens.py"}
+{"ts": "2026-12-04T14:53:06Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "cto-studio:implementer", "tool": "Grep", "target": "FieldSpec\\("}
+{"ts": "2026-12-04T14:53:06Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "cto-studio:implementer", "tool": "Grep", "target": "Shipped"}
+{"ts": "2026-12-04T14:53:34Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "cto-studio:implementer", "tool": "Edit", "target": "/home/user/sightline/sightline/ingest/mapping.py"}
+{"ts": "2026-12-04T14:53:46Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "cto-studio:implementer", "tool": "Edit", "target": "/home/user/sightline/sightline/ingest/mapping.py"}
+{"ts": "2026-12-04T14:53:58Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "cto-studio:implementer", "tool": "Edit", "target": "/home/user/sightline/STATUS.md"}
+{"ts": "2026-12-04T14:54:03Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "cto-studio:implementer", "tool": "Edit", "target": "/home/user/sightline/sightline/ingest/mapping.py"}
+{"ts": "2026-12-04T14:55:03Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "Agent", "target": "cto-studio:implementer"}
+{"ts": "2026-12-04T14:55:07Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "ReadNotifications", "target": ""}
+{"ts": "2026-12-04T14:55:08Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "ReadNotifications", "target": ""}
+{"ts": "2026-12-04T14:55:09Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "Bash", "target": "git status --short && git diff --stat"}
+{"ts": "2026-12-04T14:55:10Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "ReadNotifications", "target": ""}
+{"ts": "2026-12-04T14:55:11Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "ListAgents", "target": ""}
+{"ts": "2026-12-04T14:55:12Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "ReadNotifications", "target": ""}
+{"ts": "2026-12-04T14:55:12Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "ToolSearch", "target": ""}
+{"ts": "2026-12-04T14:55:14Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "ReadNotifications", "target": ""}
+{"ts": "2026-12-04T14:55:15Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "SendMessage", "target": "", "ok": true}
+{"ts": "2026-12-04T14:55:16Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "ReadNotifications", "target": ""}
+{"ts": "2026-12-04T14:55:16Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "ListAgents", "target": ""}
+{"ts": "2026-12-04T14:55:17Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "ReadNotifications", "target": ""}
+{"ts": "2026-12-04T14:55:20Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "ReadNotifications", "target": ""}
+{"ts": "2026-12-04T14:55:21Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "ListAgents", "target": ""}
+{"ts": "2026-12-04T14:55:21Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "cto-studio:implementer", "tool": "Bash", "target": "uv run pytest -q 2>&1 | tail -4; uv run ruff check . 2>&1 | tail -15; uv run python eval/run_eval.py --min-recall 1.0 2>"}
+{"ts": "2026-12-04T14:55:22Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "ReadNotifications", "target": ""}
+{"ts": "2026-12-04T14:55:23Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "Bash", "target": "git diff sightline STATUS.md | head -150"}
+{"ts": "2026-12-04T14:55:24Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "ReadNotifications", "target": ""}
+{"ts": "2026-12-04T14:55:24Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "ListAgents", "target": ""}
+{"ts": "2026-12-04T14:55:25Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "ReadNotifications", "target": ""}
+{"ts": "2026-12-04T14:55:26Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "ReadNotifications", "target": ""}
+{"ts": "2026-12-04T14:55:27Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "ListAgents", "target": ""}
+{"ts": "2026-12-04T14:55:28Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "ReadNotifications", "target": ""}
+{"ts": "2026-12-04T14:55:30Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "ReadNotifications", "target": ""}
+{"ts": "2026-12-04T14:55:30Z", "session": "08b40ac1-dfd", "event": "SubagentStop", "agent": "cto-studio:implementer", "tool": "", "target": ""}
+{"ts": "2026-12-04T14:56:07Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "Bash", "target": "uv run pytest -q 2>&1 | tail -5"}
+{"ts": "2026-12-04T14:56:10Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "Bash", "target": "git add STATUS.md sightline/ingest/mapping.py && git commit -qm \"feat: #14 header-token offline mapping\n\nCo-Authored-By:"}
+{"ts": "2026-12-04T14:56:13Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "cto-studio:code-reviewer", "tool": "Bash", "target": "git diff --stat claude/beautiful-gates-42syje-11d...HEAD && git diff claude/beautiful-gates-42syje-11d...HEAD"}
+{"ts": "2026-12-04T14:56:24Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "cto-studio:code-reviewer", "tool": "Bash", "target": "grep -n \"INVOICE_SCHEMA\" -A60 corpora/parcel_invoices/plugin.py | head -120"}
+{"ts": "2026-12-04T14:56:35Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "cto-studio:code-reviewer", "tool": "Read", "target": "/home/user/sightline/sightline/ingest/mapping.py"}
+{"ts": "2026-12-04T14:56:36Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "cto-studio:code-reviewer", "tool": "Grep", "target": "def _parse|def validate|def ingest_table|enum"}
+{"ts": "2026-12-04T14:56:37Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "cto-studio:code-reviewer", "tool": "Read", "target": "/home/user/sightline/sightline/ingest/mapping.py"}
+{"ts": "2026-12-04T14:56:37Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "cto-studio:code-reviewer", "tool": "Read", "target": "/home/user/sightline/sightline/ingest/mapping.py"}
+{"ts": "2026-12-04T14:57:18Z", "session": "08b40ac1-dfd", "event": "SubagentStop", "agent": "cto-studio:code-reviewer", "tool": "", "target": ""}
+{"ts": "2026-12-04T14:57:18Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "Agent", "target": "cto-studio:code-reviewer"}
+{"ts": "2026-12-04T14:57:20Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "Bash", "target": "python3 studio/time/studio_time.py agent --issue 14 --agent code-reviewer --model haiku --tokens 31937 --seconds 65 --fi"}
+{"ts": "2026-12-04T14:57:25Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "cto-studio:implementer", "tool": "Read", "target": "/home/user/sightline/sightline/ingest/mapping.py"}
+{"ts": "2026-12-04T14:57:26Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "cto-studio:implementer", "tool": "Read", "target": "/home/user/sightline/tests/test_header_tokens.py"}
+{"ts": "2026-12-04T14:57:26Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "cto-studio:implementer", "tool": "Grep", "target": "token|mapping"}
+{"ts": "2026-12-04T14:57:36Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "cto-studio:implementer", "tool": "Edit", "target": "/home/user/sightline/tests/test_header_tokens.py"}
+{"ts": "2026-12-04T14:57:49Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "cto-studio:implementer", "tool": "Bash", "target": "uv run pytest -q tests/test_header_tokens.py 2>&1 | tail -15"}
+{"ts": "2026-12-04T14:57:52Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "cto-studio:implementer", "tool": "Edit", "target": "/home/user/sightline/sightline/ingest/mapping.py"}
+{"ts": "2026-12-04T14:59:15Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "cto-studio:implementer", "tool": "Bash", "target": "uv run pytest -q 2>&1 | tail -4; uv run ruff check . 2>&1 | tail -3; uv run python eval/run_eval.py --min-recall 1.0 2>&"}
+{"ts": "2026-12-04T14:59:25Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "Agent", "target": "cto-studio:implementer"}
+{"ts": "2026-12-04T14:59:25Z", "session": "08b40ac1-dfd", "event": "SubagentStop", "agent": "cto-studio:implementer", "tool": "", "target": ""}
+{"ts": "2026-12-04T14:59:26Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "ReadNotifications", "target": ""}
+{"ts": "2026-12-04T14:59:32Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "Bash", "target": "uv run python eval/stress_parcel.py | grep -i recall"}
+{"ts": "2026-12-04T14:59:37Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "Bash", "target": "uv run python eval/run_eval.py --min-recall 1.0"}
+{"ts": "2026-12-04T14:59:40Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "Bash", "target": "git add tests/test_header_tokens.py sightline/ingest/mapping.py && git commit -qm \"fix: #14 require header tokens to be "}
+{"ts": "2026-12-04T14:59:44Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "cto-studio:code-reviewer", "tool": "Bash", "target": "git diff --stat claude/beautiful-gates-42syje-11d...HEAD && git log --oneline -n 8 HEAD"}
+{"ts": "2026-12-04T14:59:44Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "cto-studio:code-reviewer", "tool": "Bash", "target": "git diff claude/beautiful-gates-42syje-11d...HEAD"}
+{"ts": "2026-12-04T14:59:45Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "cto-studio:security-reviewer", "tool": "Bash", "target": "git diff claude/beautiful-gates-42syje-11d...HEAD --stat && git diff claude/beautiful-gates-42syje-11d...HEAD"}
+{"ts": "2026-12-04T14:59:46Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "cto-studio:code-reviewer", "tool": "Bash", "target": "grep -n \"FieldSpec(\" corpora/parcel_invoices/plugin.py | head -80; sed -n 1,75p sightline/ingest/mapping.py | grep -n \"\""}
+{"ts": "2026-12-04T14:59:47Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "cto-studio:code-reviewer", "tool": "Bash", "target": "sed -n 145,185p sightline/ingest/mapping.py; timeout 300 uv run pytest -q tests/test_header_tokens.py 2>&1 | tail -15"}
+{"ts": "2026-12-04T14:59:50Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "cto-studio:security-reviewer", "tool": "Bash", "target": "grep -n \"propose_heuristic\\|propose_llm\\|logging\\|logger\\|print(\\|re\\.compile\\|re\\.match\\|re\\.sub\\|re\\.findall\\|def _par"}
+{"ts": "2026-12-04T14:59:52Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "cto-studio:security-reviewer", "tool": "Bash", "target": "sed -n 346,362p sightline/ingest/mapping.py; echo ---; sed -n 535,545p sightline/ingest/mapping.py"}
+{"ts": "2026-12-04T15:00:01Z", "session": "08b40ac1-dfd", "event": "SubagentStop", "agent": "cto-studio:security-reviewer", "tool": "", "target": ""}
+{"ts": "2026-12-04T15:00:01Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "Agent", "target": "cto-studio:security-reviewer"}
+{"ts": "2026-12-04T15:00:11Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "cto-studio:code-reviewer", "tool": "Bash", "target": "sed -n 28,62p corpora/parcel_invoices/plugin.py; grep -n \"def _parse\" -A30 sightline/ingest/mapping.py | head -45"}
+{"ts": "2026-12-04T15:01:30Z", "session": "08b40ac1-dfd", "event": "SubagentStop", "agent": "cto-studio:code-reviewer", "tool": "", "target": ""}
+{"ts": "2026-12-04T15:01:30Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "Agent", "target": "cto-studio:code-reviewer"}
+{"ts": "2026-12-04T15:01:34Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "Bash", "target": "python3 studio/time/studio_time.py agent --issue 14 --agent code-reviewer --model haiku --tokens 41488 --seconds 107 --f"}
+{"ts": "2026-12-04T15:01:41Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "cto-studio:implementer", "tool": "Read", "target": "/home/user/sightline/sightline/ingest/mapping.py"}
+{"ts": "2026-12-04T15:01:41Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "cto-studio:implementer", "tool": "Read", "target": "/home/user/sightline/tests/test_header_tokens.py"}
+{"ts": "2026-12-04T15:01:42Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "cto-studio:implementer", "tool": "Grep", "target": "#14"}
+{"ts": "2026-12-04T15:01:43Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "cto-studio:implementer", "tool": "Grep", "target": "FieldSpec\\("}
+{"ts": "2026-12-04T15:02:17Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "cto-studio:implementer", "tool": "Edit", "target": "/home/user/sightline/tests/test_header_tokens.py"}
+{"ts": "2026-12-04T15:02:30Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "cto-studio:implementer", "tool": "Bash", "target": "uv run pytest -q tests/test_header_tokens.py 2>&1 | tail -15"}
+{"ts": "2026-12-04T15:02:33Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "cto-studio:implementer", "tool": "Edit", "target": "/home/user/sightline/tests/test_header_tokens.py"}
+{"ts": "2026-12-04T15:02:47Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "cto-studio:implementer", "tool": "Edit", "target": "/home/user/sightline/sightline/ingest/mapping.py"}
+{"ts": "2026-12-04T15:02:59Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "cto-studio:implementer", "tool": "Edit", "target": "/home/user/sightline/sightline/ingest/mapping.py"}
+{"ts": "2026-12-04T15:03:11Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "cto-studio:implementer", "tool": "Edit", "target": "/home/user/sightline/sightline/ingest/mapping.py"}
+{"ts": "2026-12-04T15:03:23Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "cto-studio:implementer", "tool": "Edit", "target": "/home/user/sightline/sightline/ingest/mapping.py"}
+{"ts": "2026-12-04T15:03:40Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "Agent", "target": "cto-studio:implementer"}
+{"ts": "2026-12-04T15:03:41Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "ReadNotifications", "target": ""}
+{"ts": "2026-12-04T15:03:42Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "ListAgents", "target": ""}
+{"ts": "2026-12-04T15:03:42Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "ReadNotifications", "target": ""}
+{"ts": "2026-12-04T15:03:43Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "ReadNotifications", "target": ""}
+{"ts": "2026-12-04T15:03:44Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "ListAgents", "target": ""}
+{"ts": "2026-12-04T15:03:44Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "ReadNotifications", "target": ""}
+{"ts": "2026-12-04T15:03:45Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "ReadNotifications", "target": ""}
+{"ts": "2026-12-04T15:03:46Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "ReadNotifications", "target": ""}
+{"ts": "2026-12-04T15:03:47Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "Bash", "target": "git status --short"}
+{"ts": "2026-12-04T15:03:48Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "ReadNotifications", "target": ""}
+{"ts": "2026-12-04T15:03:48Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "ListAgents", "target": ""}
+{"ts": "2026-12-04T15:03:49Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "ReadNotifications", "target": ""}
+{"ts": "2026-12-04T15:03:50Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "ReadNotifications", "target": ""}
+{"ts": "2026-12-04T15:03:51Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "ReadNotifications", "target": ""}
+{"ts": "2026-12-04T15:03:51Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "ListAgents", "target": ""}
+{"ts": "2026-12-04T15:03:52Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "ReadNotifications", "target": ""}
+{"ts": "2026-12-04T15:03:53Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "ReadNotifications", "target": ""}
+{"ts": "2026-12-04T15:03:54Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "ReadNotifications", "target": ""}
+{"ts": "2026-12-04T15:03:54Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "ListAgents", "target": ""}
+{"ts": "2026-12-04T15:03:55Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "ReadNotifications", "target": ""}
+{"ts": "2026-12-04T15:03:56Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "ReadNotifications", "target": ""}
+{"ts": "2026-12-04T15:03:56Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "ReadNotifications", "target": ""}
+{"ts": "2026-12-04T15:03:57Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "ReadNotifications", "target": ""}
+{"ts": "2026-12-04T15:03:58Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "ListAgents", "target": ""}
+{"ts": "2026-12-04T15:03:59Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "ReadNotifications", "target": ""}
+{"ts": "2026-12-04T15:03:59Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "ReadNotifications", "target": ""}
+{"ts": "2026-12-04T15:04:00Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "ReadNotifications", "target": ""}
+{"ts": "2026-12-04T15:04:01Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "Bash", "target": "git diff --stat"}
+{"ts": "2026-12-04T15:04:02Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "ReadNotifications", "target": ""}
+{"ts": "2026-12-04T15:04:02Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "ReadNotifications", "target": ""}
+{"ts": "2026-12-04T15:04:03Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "ListAgents", "target": ""}
+{"ts": "2026-12-04T15:04:04Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "ReadNotifications", "target": ""}
+{"ts": "2026-12-04T15:04:05Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "ReadNotifications", "target": ""}
+{"ts": "2026-12-04T15:04:05Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "ReadNotifications", "target": ""}
+{"ts": "2026-12-04T15:04:06Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "ReadNotifications", "target": ""}
+{"ts": "2026-12-04T15:04:07Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "ReadNotifications", "target": ""}
+{"ts": "2026-12-04T15:04:08Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "ListAgents", "target": ""}
+{"ts": "2026-12-04T15:04:08Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "ReadNotifications", "target": ""}
+{"ts": "2026-12-04T15:04:09Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "ReadNotifications", "target": ""}
+{"ts": "2026-12-04T15:04:10Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "ReadNotifications", "target": ""}
+{"ts": "2026-12-04T15:04:11Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "ReadNotifications", "target": ""}
+{"ts": "2026-12-04T15:04:11Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "ListAgents", "target": ""}
+{"ts": "2026-12-04T15:04:12Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "ReadNotifications", "target": ""}
+{"ts": "2026-12-04T15:04:13Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "ReadNotifications", "target": ""}
+{"ts": "2026-12-04T15:04:13Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "ReadNotifications", "target": ""}
+{"ts": "2026-12-04T15:04:14Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "ReadNotifications", "target": ""}
+{"ts": "2026-12-04T15:04:15Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "ReadNotifications", "target": ""}
+{"ts": "2026-12-04T15:04:15Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "ListAgents", "target": ""}
+{"ts": "2026-12-04T15:04:40Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "cto-studio:implementer", "tool": "Bash", "target": "uv run pytest -q 2>&1 | tail -8; uv run ruff check . 2>&1 | tail -5; uv run python eval/run_eval.py --min-recall 1.0 2>&"}
+{"ts": "2026-12-04T15:04:45Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "cto-studio:implementer", "tool": "Grep", "target": "stress|recall"}
+{"ts": "2026-12-04T15:04:53Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "Bash", "target": "uv run pytest -q 2>&1 | tail -2"}
+{"ts": "2026-12-04T15:04:54Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "ReadNotifications", "target": ""}
+{"ts": "2026-12-04T15:04:54Z", "session": "08b40ac1-dfd", "event": "SubagentStop", "agent": "cto-studio:implementer", "tool": "", "target": ""}
+{"ts": "2026-12-04T15:05:00Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "Bash", "target": "uv run python eval/run_eval.py --min-recall 1.0 2>&1 | tail -6; uv run python eval/stress_parcel.py 2>&1 | grep -i recal"}
+{"ts": "2026-12-04T15:05:08Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "Bash", "target": "uv run python eval/run_eval.py --min-recall 1.0 2>&1 | grep -E \"^(cre_dealroom|parcel_invoices) \" ; uv run ruff check . "}
+{"ts": "2026-12-04T15:05:21Z", "session": "08b40ac1-dfd", "event": "PostToolUse", "agent": "main", "tool": "Write", "target": "/home/user/sightline/.studio-pr/issue-14.md"}
+{"ts": "2026-12-04T15:05:23Z", "session": "08b40ac1-dfd", "event": "Stop", "agent": "main", "tool": "", "target": ""}
