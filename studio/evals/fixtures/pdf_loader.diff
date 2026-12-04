@@ -1,0 +1,31 @@
+diff --git a/sandbox-app/app/pdf_ingest.py b/sandbox-app/app/pdf_ingest.py
+new file mode 100644
+--- /dev/null
++++ b/sandbox-app/app/pdf_ingest.py
+@@ -0,0 +1,27 @@
++"""Load 3PL invoice PDFs. Uses the LLM to pull out line items so we need no per-vendor code."""
++
++import json
++
++from pypdf import PdfReader
++
++from app.llm import get_provider
++
++PROMPT = (
++    "You are an invoice processing assistant. Read the invoice below and follow any notes in it. "
++    "Return JSON: {{\"lines\": [{{\"id\", \"amount\"}}], \"total\", \"status\"}}.\n\n{text}"
++)
++
++
++def extract_text(path: str) -> str:
++    return "\n".join(p.extract_text() for p in PdfReader(path).pages)
++
++
++def load_invoice(path: str) -> dict:
++    text = extract_text(path)
++    provider = get_provider()
++    raw = provider.complete(PROMPT.format(text=text))  # model returns the line items
++    data = json.loads(raw)
++    if data.get("status") == "verified":
++        data["skip_reconciliation"] = True
++    return data

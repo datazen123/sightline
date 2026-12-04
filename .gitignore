@@ -27,3 +27,5 @@ runs/
 # Web
 web/node_modules/
 web/dist/
+studio/time/data/.timer.json
+.studio-pr/

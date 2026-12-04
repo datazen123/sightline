@@ -1,0 +1,16 @@
+{
+  "_note": "Edit these. They are assumptions, not measurements, and the report labels them as such.",
+  "price_per_million_tokens_usd": {
+    "_note": "Blended input/output price ASSUMED at 80% input tokens. Replace with your invoice.",
+    "haiku": 1.8,
+    "sonnet": 5.4,
+    "opus": 9.0
+  },
+  "issues_per_week": 12,
+  "fixed_weekly_minutes": {
+    "talk-to-founder": 120,
+    "client-calls": 120,
+    "weekly-planning": 60,
+    "on-call-incidents": 90
+  }
+}

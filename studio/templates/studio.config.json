@@ -1,0 +1,6 @@
+{
+  "check": "echo 'set your fast lint+test command here'",
+  "check_timeout_s": 120,
+  "ledger": "studio/ledger.jsonl",
+  "protected_branches": ["main", "master"]
+}

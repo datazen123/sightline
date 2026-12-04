@@ -1,0 +1,12 @@
+{
+  "week": "2026-11-23 to 2026-11-29",
+  "prs_merged": 9,
+  "issues_closed": 8,
+  "features_shipped": ["Surcharge breakdown by carrier", "Monthly budget tracker"],
+  "bugs_fixed": 3,
+  "incidents": [{"title": "Nightly test run failed after a typo in a new report", "customer_impact": "none", "fixed_within_hours": 4}],
+  "security": {"open_high": 0, "fixed_this_week": 1, "summary": "One client could have viewed another client's shipment record by guessing its ID; fixed and tested."},
+  "engineer_hours": 13.5,
+  "ai_cost_usd": 41.2,
+  "decision_needed": "Approve connecting the new warehouse partner's invoice PDFs for the pilot client"
+}

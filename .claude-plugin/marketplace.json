@@ -1,0 +1,5 @@
+{
+  "name": "cto-studio-marketplace",
+  "owner": { "name": "CTO Studio" },
+  "plugins": [{ "name": "cto-studio", "source": "./studio" }]
+}
