@@ -71,3 +71,28 @@ def test_totals_adjustment_and_midtable_subtotal_stay_lines(tmp_path):
     t = _book(tmp_path, {"Detail": grid})
     assert [r.values[0] for r in t.rows] == ["A1", "Subtotal", "Totals adjustment", "A2"]
     assert [r.location for r in t.rows] == ["Detail!R2", "Detail!R3", "Detail!R4", "Detail!R5"]
+
+
+def test_total_prefixed_line_item_followed_by_rows_keeps_all_rows(tmp_path):
+    grid = [HDR, ["A1", "Ground", 10], ["Total Freight Surcharge", "", 3], ["A2", "Air", 5], ["A3", "Air", 7]]
+    t = _book(tmp_path, {"Detail": grid})
+    assert [r.values[0] for r in t.rows] == ["A1", "Total Freight Surcharge", "A2", "A3"]
+
+
+def test_total_row_followed_by_data_rows_is_not_a_footer(tmp_path):
+    grid = [HDR, ["A1", "Ground", 10], ["Total", "", 10], ["A2", "Air", 5]]
+    t = _book(tmp_path, {"Detail": grid})
+    assert [r.values[0] for r in t.rows] == ["A1", "Total", "A2"]
+
+
+def test_footer_ignores_text_cells_and_uses_rightmost_number(tmp_path):
+    grid = [HDR, ["A1", "Ground", 1234.5], ["TOTAL", "(2 lines)", 1234.5]]
+    t = _book(tmp_path, {"Detail": grid})
+    assert len(t.rows) == 1
+    assert "Total: 1,234.50" in t.context_text.splitlines()
+    assert extract_control_totals(t.context_text)["total_amount"] == "1234.50"
+
+
+def test_int_footer_total_is_formatted_with_two_decimals(tmp_path):
+    t = _book(tmp_path, {"Detail": [HDR, ["A1", "Ground", 1234], ["Total:", "", 1234]]})
+    assert "Total: 1,234.00" in t.context_text.splitlines()
