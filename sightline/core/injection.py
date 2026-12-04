@@ -7,21 +7,25 @@ no dollars and only a pattern id, never the matched text.
 from __future__ import annotations
 
 import re
+import unicodedata
 
 from sightline.core.schema import Citation, Finding
 from sightline.ingest.tables import RawTable
 
 RULE = "suspicious_instruction_text"
 PATTERNS = {
-    "ignore_previous": r"ignore (all |any )?(previous|prior|above) (instructions|prompts?)",
-    "disregard_rules": r"disregard (the )?(rules|instructions)",
-    "role_override": r"(you are now|act as) an?\b",
-    "system_prompt": r"system prompt",
+    "ignore_previous": r"ignore\s+(all\s+|any\s+)?(previous|prior|above)\s+(instructions|prompts?)",
+    "disregard_rules": r"disregard\s+(the\s+)?(rules|instructions)",
+    "role_override": r"(you\s+are\s+now|act\s+as)\s+an?\s+"
+                     r"(ai|assistant|model|chatbot|bot|llm|approver|auditor)\b",
+    "system_prompt": r"system\s+prompt",
 }
+_INVISIBLE = dict.fromkeys([0x00AD, 0x200B, 0x200C, 0x200D, 0x200E, 0x200F, 0x2060, 0xFEFF])
 _COMPILED = {k: re.compile(v, re.IGNORECASE) for k, v in PATTERNS.items()}
 
 
 def _match(text: str) -> str | None:
+    text = unicodedata.normalize("NFKC", text).translate(_INVISIBLE)
     return next((k for k, rx in _COMPILED.items() if rx.search(text)), None)
 
 

@@ -17,6 +17,7 @@ from collections.abc import Callable
 from decimal import Decimal
 
 from agents.llm import call_structured, detect_provider
+from sightline.core.injection import RULE as FIXED_TEXT_RULE
 from sightline.core.schema import Finding
 
 NUM = re.compile(r"(?<![A-Za-z])\$?-?\d[\d,]*(?:\.\d+)?%?")
@@ -65,6 +66,8 @@ def numbers_ok(text: str, allowed: set[str]) -> list[str]:
 def explain(findings: list[Finding], template: Callable[[Finding], tuple[str, str]]) -> list[Finding]:
     use_llm = detect_provider() != "mock"
     for f in findings:
+        if f.rule == FIXED_TEXT_RULE:
+            continue  # detector's fixed text stands: no template, no LLM, no numbers
         f.explanation, f.dispute_note = template(f)
         f.explained_by = "template"
         if not use_llm:
