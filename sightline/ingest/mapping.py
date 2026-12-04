@@ -104,20 +104,20 @@ def propose_heuristic(table: RawTable, schema: CanonicalSchema) -> Mapping:
     return Mapping(columns, value_maps, extract_control_totals(table.context_text), "heuristic")
 
 
-_MONEY = r"\$?\s*([0-9][0-9,]*\.[0-9]{2})"
+_MONEY = r"\$?[ \t]{0,5}([0-9][0-9,]*\.[0-9]{2})"
 
 
 def extract_control_totals(text: str) -> dict[str, Any]:
     """Pull stated control totals out of free text. Returns only numbers that
     literally appear in the text."""
     out: dict[str, Any] = {"line_count": None, "total_amount": None, "invoice_id": None, "invoice_date": None}
-    m = re.search(r"(?:line count|shipment lines|lines)\s*[:=,]?\s*(\d+)", text, re.I)
+    m = re.search(r"(?:line count|shipment lines|lines)[\s:=,]{0,40}(\d+)", text, re.I)
     if m:
         out["line_count"] = int(m.group(1))
-    m = re.search(r"(?:invoice total|amount due|total due|total)\s*[:=,]?\s*" + _MONEY, text, re.I)
+    m = re.search(r"(?:invoice total|amount due|total due|total)[\s:=,]{0,40}" + _MONEY, text, re.I)
     if m:
         out["total_amount"] = m.group(1).replace(",", "")
-    m = re.search(r"invoice\s*(?:no\.?|number|#)\s*[:=,]?\s*([A-Z0-9][A-Z0-9-]{3,})", text, re.I)
+    m = re.search(r"invoice[ \t]{0,5}(?:no\.?|number|#)[\s:=,]{0,40}([A-Z0-9][A-Z0-9-]{3,})", text, re.I)
     if m:
         out["invoice_id"] = m.group(1)
     found, errs = _banner_dates(text)
@@ -129,7 +129,7 @@ def extract_control_totals(text: str) -> dict[str, Any]:
 _DATE_TOKEN = (r"\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{4}|\d{1,2}-[A-Za-z]{3}-\d{4}"
                r"|[A-Za-z]{3} \d{1,2}, \d{4}|\d{4}\b")
 # bounded on purpose: the text is untrusted, so no unbounded or overlapping quantifiers
-_DATE_LABEL = re.compile(r"invoice date[ \t]{0,20}[:=,]?[ \t]{0,20}([^\n]{0,80})", re.I)
+_DATE_LABEL = re.compile(r"invoice[\s_]{1,5}date[ \t]{0,20}[:=,]?[ \t]{0,20}([^\n]{0,80})", re.I)
 
 
 def _banner_dates(text: str) -> tuple[list[str], list[str]]:
@@ -158,16 +158,14 @@ def _invoice_date_errors(text: str, ct: dict[str, Any] | None) -> list[str]:
     if len(set(found)) > 1:
         out.append("invoice date appears more than once with different values")
     proposed = (ct or {}).get("invoice_date")
-    if proposed and ct is not None:
+    if proposed:
         try:
             iso = parse_date(str(proposed)).isoformat()
         except ValueError as e:
             out.append(f"invoice date proposed by the mapper cannot be read: {e}")
         else:
-            if (set(found) != {iso}) if found else (str(proposed) not in text):
+            if set(found) != {iso}:
                 out.append("invoice date proposed by the mapper disagrees with, or is absent from, the document")
-            else:
-                ct["invoice_date"] = iso
     return out
 
 
@@ -455,7 +453,8 @@ def ingest_table(table: RawTable, schema: CanonicalSchema, rejections: list[dict
         if result.ok:
             for row in result.rows:
                 row["_invoice_id"] = mapping.control_totals.get("invoice_id")
-                row["_invoice_date"] = mapping.control_totals.get("invoice_date")
+                d = mapping.control_totals.get("invoice_date")
+                row["_invoice_date"] = parse_date(str(d)).isoformat() if d else None  # validated above
             return result.rows, mapping
         rejections.append(log_rejection(table, mapping, result.errors))
     raise MappingRejected(table.source_file, rejections, last)

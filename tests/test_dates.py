@@ -200,17 +200,36 @@ def test_llm_invoice_date_disagreeing_with_banner_is_error():
     assert not res.ok and any("invoice date" in e.lower() and "disagree" in e for e in res.errors)
 
 
-def test_llm_invoice_date_matching_banner_is_ok_and_normalised():
+def test_llm_invoice_date_matching_banner_is_ok_and_validate_does_not_mutate():
     res, ct = llm_run("Invoice Date: 03/25/2024", "Mar 25, 2024")
     assert res.ok, res.errors
-    assert ct["invoice_date"] == "2024-03-25"
+    assert ct["invoice_date"] == "Mar 25, 2024"
 
 
-def test_llm_invoice_date_without_banner_must_appear_in_text():
-    res, _ = llm_run("", "2024-03-05")
+def test_llm_invoice_date_without_banner_label_is_refused():
+    for banner in ("", "Dated 2024-03-05"):
+        res, _ = llm_run(banner, "2024-03-05")
+        assert not res.ok and any("invoice date" in e.lower() for e in res.errors)
+
+
+@pytest.mark.parametrize("label", ["Invoice  Date", "Invoice\tDate", "Invoice_Date", "INVOICE DATE"])
+def test_label_variants_recognised(label):
+    assert m.extract_control_totals(f"{label}: 2024-03-05")["invoice_date"] == "2024-03-05"
+    res = run(table(["2024-03-05"], banner=f"{label}: 2024"))
     assert not res.ok and any("invoice date" in e.lower() for e in res.errors)
-    res, _ = llm_run("Dated 2024-03-05", "2024-03-05")
-    assert res.ok, res.errors
+
+
+@pytest.mark.parametrize("label", ["Line Count", "Invoice Total", "Invoice No"])
+def test_other_banner_regexes_bounded_on_huge_whitespace(label):
+    import time
+    t0 = time.perf_counter()
+    m.extract_control_totals(label + " " * 50_000 + "x")
+    assert time.perf_counter() - t0 < 1.0
+
+
+def test_other_banner_fields_still_extract():
+    ct = m.extract_control_totals("Line Count: 12\nInvoice Total: $ 1,234.50\nInvoice No: INV-1234")
+    assert (ct["line_count"], ct["total_amount"], ct["invoice_id"]) == (12, "1234.50", "INV-1234")
 
 
 def test_multiple_invoice_date_labels_disagreeing_is_error():
