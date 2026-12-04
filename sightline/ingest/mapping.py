@@ -85,9 +85,12 @@ _VOCAB = {
     "res": "residential", "addr": "address", "corr": "correction", "corrn": "correction",
     "acc": "accessorial", "accy": "accessorial", "frt": "freight", "fsc": "fuel",
     "chg": "charge", "chrg": "charge", "amt": "amount", "desc": "description", "cnee": "consignee",
+    "billable": "billed", "lbs": "weight", "lb": "weight", "kg": "weight", "transport": "transportation",
+    "trans": "transportation", "transp": "transportation", "postal": "zip", "postcode": "zip", "post": "zip",
+    "resid": "residential",
 }
 _UNIT_EVIDENCE = {"lb": "weight", "lbs": "weight", "kg": "weight", "in": "dimensions"}
-_STOPWORDS = {"to", "from", "of", "the", "a", "an", "and", "for", "in"}
+_STOPWORDS = {"to", "from", "of", "the", "a", "an", "and", "for", "in", "is", "code"}
 _GENERIC = {"charge", "weight"}  # shared by many fields, so alone they never decide
 _WEAK = {"number", "date"}  # same: never the only overlap ("#", "No", "Number" are row indexes)
 _DIM_FIELDS = {"length", "width", "height"}  # a "(in)" unit on their header is explained by the field
@@ -99,6 +102,7 @@ def tokenize_header(h: str) -> tuple[list[str], list[str]]:
     h = h[:256]  # headers are untrusted; bound the regex work
     units = [u.lower() for b in re.findall(r"\(([^)]*)\)|\[([^\]]*)\]", h) for u in re.findall(r"[A-Za-z]+", "".join(b))]
     bare = re.sub(r"\([^)]*\)|\[[^\]]*\]", " ", h)
+    bare = re.sub(r"\b[LWH]\s?[xX×]\s?[LWH]\s?[xX×]\s?[LWH]\b", " dims ", bare, flags=re.I)  # "LxWxH"
     words = re.findall(r"#|[A-Z]?[a-z]+|[A-Z]+(?![a-z])|[0-9]+", bare)
     return [_VOCAB.get(w.lower(), w.lower()) for w in words], units
 
@@ -108,9 +112,13 @@ def _header_tokens(h: str) -> set[str]:
     return {*tokens, *(_UNIT_EVIDENCE[u] for u in units if u in _UNIT_EVIDENCE)} - _STOPWORDS
 
 
-def _values_fit(table: RawTable, col: str, f: FieldSpec) -> bool:
+def _col_values(table: RawTable, col: str) -> list[str]:
     i = table.header.index(col)
-    vals = [r.values[i] for r in table.rows if i < len(r.values) and r.values[i].strip()]
+    return [r.values[i] for r in table.rows if i < len(r.values) and r.values[i].strip()]
+
+
+def _values_fit(table: RawTable, col: str, f: FieldSpec) -> bool:
+    vals = _col_values(table, col)
     ok_enum = {_norm(x) for c, s in f.enum_synonyms.items() for x in (c, *s)} | {_norm(x) for x in f.enum}
     if f.name.endswith("_zip") and not all(re.fullmatch(r"\d{5}(-\d{4})?", v.strip()) for v in vals):
         return False  # str values would confirm anything; a zip column must hold zips
@@ -118,10 +126,24 @@ def _values_fit(table: RawTable, col: str, f: FieldSpec) -> bool:
         for v in vals:
             if f.type == "enum" and _norm(v) in ok_enum:
                 continue
+            if f.type == "date":  # either slash order parses here; validate still gates ambiguity
+                try:
+                    parse_date(v, "MDY")
+                except ValueError:
+                    parse_date(v, "DMY")
+                continue
             _parse(v, f, {})
     except ValueError:
         return False
     return bool(vals)
+
+
+def _dims_ok(v: str) -> bool:
+    try:
+        parse_dimensions(v)
+    except ValueError:
+        return False
+    return True
 
 
 def _token_pass(table: RawTable, schema: CanonicalSchema, columns: dict[str, str | None], used: set[str]) -> None:
@@ -129,14 +151,31 @@ def _token_pass(table: RawTable, schema: CanonicalSchema, columns: dict[str, str
     only if the column's values parse as the field type. Values alone never create a mapping."""
     fields = [f for f in schema.fields if not columns[f.name]]
     heads = [h for h in table.header if h not in used]
+    # one combined dimensions column feeds length, width and height together
+    dims = [h for h in heads if _header_tokens(h) == {"dimensions"} and (v := _col_values(table, h))
+            and all(_dims_ok(x) for x in v)]
+    if len(dims) == 1 and _DIM_FIELDS <= {f.name for f in fields}:
+        columns.update({n: dims[0] for n in _DIM_FIELDS})
+        used.add(dims[0])
+        fields = [f for f in fields if f.name not in _DIM_FIELDS]
+        heads.remove(dims[0])
+    # "net" is freight only when it is the one net column beside a discount column
+    net_ok = (sum("net" in _header_tokens(h) for h in heads) == 1
+              and any("discount" in _header_tokens(h) for h in heads))
     ftok = {f.name: {t for c in [f.name.replace("_", " "), *f.synonyms] for t in tokenize_header(c)[0]} for f in fields}
     # generic and weak tokens add to a score but cannot start one: at least one specific token must overlap.
     # Every header token must be explained by the field's own tokens (empty residual), so "Invoice Date" is
     # not ship_date and "Length Charge" is not length.
-    score = {(f.name, h): len(o) * bool(o - _GENERIC - _WEAK)
-             * (not ht - ftok[f.name] - ({"dimensions"} if f.name in _DIM_FIELDS else set()))
-             for f in fields for h in heads
-             for ht in [_header_tokens(h) - _STOPWORDS] for o in [ftok[f.name] & ht]}
+    # A bare weight header is evidence for actual weight; a column whose values do not fit scores 0.
+    def sc(f: FieldSpec, h: str) -> int:
+        ht = _header_tokens(h)
+        o = ftok[f.name] & ht
+        blocked = _GENERIC | _WEAK | (set() if net_ok and "freight" in ftok[f.name] else {"net"})
+        evidence = o - blocked or (ht == {"weight"} and "actual" in ftok[f.name])
+        explained = not ht - ftok[f.name] - ({"dimensions"} if f.name in _DIM_FIELDS else set())
+        return len(o) if evidence and explained and _values_fit(table, h, f) else 0
+
+    score = {(f.name, h): sc(f, h) for f in fields for h in heads}
 
     def best(cands: dict[str, int]) -> str | None:
         top = sorted(cands.items(), key=lambda kv: -kv[1])[:2]
@@ -144,7 +183,7 @@ def _token_pass(table: RawTable, schema: CanonicalSchema, columns: dict[str, str
 
     for f in fields:
         h = best({h: score[f.name, h] for h in heads})
-        if h and h not in used and best({g.name: score[g.name, h] for g in fields}) == f.name and _values_fit(table, h, f):
+        if h and h not in used and best({g.name: score[g.name, h] for g in fields}) == f.name:
             columns[f.name] = h
             used.add(h)
 
@@ -459,7 +498,11 @@ def validate(table: RawTable, schema: CanonicalSchema, mapping: Mapping) -> Vali
                 errors.append(f"required field '{f.name}' is not mapped")
         elif col not in table.header:
             errors.append(f"field '{f.name}' mapped to non-existent column '{col}'")
-    mapped = [c for c in mapping.columns.values() if c]
+    # length, width and height may share one combined dimensions column; no other fields may share
+    dim_cols = {mapping.columns.get(n) for n in _DIM_FIELDS}
+    shared = dim_cols.pop() if len(dim_cols) == 1 else None
+    mapped = [c for n, c in mapping.columns.items() if c and not (shared and n in _DIM_FIELDS)]
+    mapped += [shared] if shared else []
     dupes = {c for c in mapped if mapped.count(c) > 1}
     if dupes:
         errors.append(f"columns mapped to more than one field: {sorted(dupes)}")
@@ -492,7 +535,10 @@ def validate(table: RawTable, schema: CanonicalSchema, mapping: Mapping) -> Vali
         for f in schema.fields:
             raw = r.values[idx[f.name]] if f.name in idx and idx[f.name] < len(r.values) else ""
             try:
-                val = _parse(raw, f, mapping.value_maps.get(f.name, {}), orders.get(f.name))
+                if shared and f.name in _DIM_FIELDS and raw.strip():
+                    val = parse_dimensions(raw)[("length", "width", "height").index(f.name)]
+                else:
+                    val = _parse(raw, f, mapping.value_maps.get(f.name, {}), orders.get(f.name))
                 if f.type == "dimensions":
                     # one cell becomes <name>_length/_width/_height; a blank optional cell gives three Nones
                     for part, d in zip(("length", "width", "height"), val or (None,) * 3, strict=True):
