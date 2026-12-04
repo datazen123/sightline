@@ -205,6 +205,23 @@ def parse_date(raw: str, slash: str | None = None) -> date:
     raise ValueError(f"not a date: {v[:80]!r}")
 
 
+_DIM_UNIT = re.compile(r"\s*(?:in|\")\s*$", re.IGNORECASE)
+_DIM_NUM = re.compile(r"[0-9]+(?:\.[0-9]+)?")
+
+
+def parse_dimensions(raw: str) -> tuple[Decimal, Decimal, Decimal]:
+    """Split a combined 'L x W x H' cell (separator x, X or ×; optional trailing
+    in/IN/") into three positive Decimals. Anything else raises ValueError."""
+    v = raw.strip()
+    parts = [p.strip() for p in re.split(r"[xX×]", _DIM_UNIT.sub("", v))]
+    if len(parts) != 3 or not all(_DIM_NUM.fullmatch(p) for p in parts):
+        raise ValueError(f"not a length x width x height value: {v[:80]!r}")
+    dims = tuple(Decimal(p) for p in parts)
+    if any(d <= 0 for d in dims):
+        raise ValueError(f"dimensions must be positive: {v[:80]!r}")
+    return dims  # type: ignore[return-value]
+
+
 MAPPING_SCHEMA = {
     "type": "object",
     "properties": {
