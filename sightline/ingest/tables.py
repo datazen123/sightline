@@ -140,7 +140,7 @@ def read_csv(path: Path) -> RawTable:
 
 _LABELS = {
     "grand total": "final", "invoice total": "final", "total due": "final",
-    "total": "plain",
+    "total": "plain", "totals": "plain",
     "subtotal": "sub", "sub total": "sub", "sub-total": "sub",
     "total shipments": "count", "total count": "count",
 }
@@ -154,7 +154,11 @@ def _label_kind(label: str) -> str | None:
     return _LABELS.get(" ".join(label.lower().rstrip(": ").split()))
 
 
-_NOTE_RE = re.compile(r"\([^()]{0,40}\)")
+_NOTE_RE = re.compile(
+    r"\([^()]{0,40}\)"  # "(2 lines)"
+    r"|[0-9]{1,6}\s{0,3}(?:lines?|shipments?|packages?|pkgs?|pieces?|pcs|items?)"  # bare count: "42 lines"
+    , re.IGNORECASE)
+_COUNT_NOTE = re.compile(r"\(?\s*([0-9]{1,6})\s{0,3}(?:lines?|shipments?|packages?|pkgs?|pieces?|pcs|items?)\s*\)?", re.I)
 _PAREN_INT = re.compile(r"\(\s*[0-9]{1,6}\s*\)")  # "(2)" is a note such as a line count, not minus two dollars
 
 
@@ -214,6 +218,9 @@ def split_footer(rows: list[list[str]]) -> tuple[int | None, list[str]]:
             lines.append(f"{' '.join(cells[k][0].rstrip(': ').split())}: {_fmt_count(amount)}")
         elif kind != "sub" and (best is None or _PRIORITY[kind] >= best[0]):
             best = (_PRIORITY[kind], amount)  # grand/invoice/due beat a plain total; a later tie wins
+    counts = {int(m.group(1)) for k in range(first, last + 1) for x in cells[k][1:] if (m := _COUNT_NOTE.fullmatch(x))}
+    if len(counts) == 1 and not any(ln.lower().startswith(("total shipments", "total count")) for ln in lines):
+        lines.append(f"Line Count: {counts.pop()}")  # "42 lines" beside the total is the stated line count
     if best is not None:
         lines.append(f"Total: {best[1]:,.2f}")
     return first, lines + [n[0] for n in cells[last + 1:] if n]

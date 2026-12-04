@@ -49,6 +49,9 @@ class CanonicalSchema:
     name: str
     fields: list[FieldSpec]
     total_field: str  # field whose column sum must equal the stated total
+    # charge fields that should add up to total_field on (almost) every line; empty = no check
+    line_sum_fields: list[str] = field(default_factory=list)
+    line_sum_min_share: float = 0.8  # below this share of agreeing lines, the mapping is wrong, not the bill
 
     def get(self, name: str) -> FieldSpec:
         return next(f for f in self.fields if f.name == name)
@@ -87,7 +90,8 @@ _VOCAB = {
     "chg": "charge", "chrg": "charge", "amt": "amount", "desc": "description", "cnee": "consignee",
     "billable": "billed", "lbs": "weight", "lb": "weight", "kg": "weight", "transport": "transportation",
     "trans": "transportation", "transp": "transportation", "postal": "zip", "postcode": "zip", "post": "zip",
-    "resid": "residential", "oz": "weight",
+    "resid": "residential", "oz": "weight", "sur": "surcharge", "surch": "surcharge", "fix": "correction",
+    "misc": "other", "miscellaneous": "other",
 }
 _UNIT_EVIDENCE = {"lb": "weight", "lbs": "weight", "kg": "weight", "oz": "weight", "in": "dimensions"}
 _STOPWORDS = {"to", "from", "of", "the", "a", "an", "and", "for", "in", "is"}
@@ -209,12 +213,14 @@ def _token_pass(table: RawTable, schema: CanonicalSchema, columns: dict[str, str
         blocked = _GENERIC | _WEAK | (set() if net_ok and "freight" in ftok[f.name] else {"net"})
         evidence = o - blocked or (ht == {"weight"} and "actual" in ftok[f.name])
         explained = not ht - ftok[f.name] - ({"dimensions"} if f.name in _DIM_FIELDS else set())
+        if "description" in _header_tokens(f.name.replace("_", " ")) and "description" not in ht:
+            return 0  # a description field needs the word: "Other Acc" is the fee, "Acc Desc" its text
         return len(o) if evidence and explained and _values_fit(table, h, f) else 0
 
     score = {(f.name, h): sc(f, h) for f in fields for h in heads}
 
     def best(cands: dict[str, int]) -> str | None:
-        top = sorted(cands.items(), key=lambda kv: -kv[1])[:2]
+        top = sorted(cands.items(), key=lambda kv: kv[1], reverse=True)[:2]
         return top[0][0] if top and top[0][1] > 0 and (len(top) == 1 or top[1][1] < top[0][1]) else None
 
     for f in fields:
@@ -299,6 +305,8 @@ def _banner_dates(text: str) -> tuple[list[str], list[str]]:
                 found.append(parse_date(tok.group()).isoformat())
                 continue
             word = re.split(r"[,|;]", seg)[0].strip()
+            if not re.match(r"[0-9A-Za-z]", word):
+                continue  # "...within 90 days of invoice date." is prose, not a label with a value
             if word.lower() not in ("", "-", "n/a"):
                 raise ValueError(f"unsupported format {word[:80]!r}")
         except ValueError as e:
@@ -633,6 +641,16 @@ def validate(table: RawTable, schema: CanonicalSchema, mapping: Mapping) -> Vali
                 errors.append(f"sum of '{schema.total_field}' {computed} != stated total {stated}")
         except (ValueError, ArithmeticError) as e:  # unreadable stated total, or decimal Overflow/InvalidOperation
             errors.append(f"cannot reconcile the stated total: {e}")
+    if schema.line_sum_fields and rows:
+        agree = sum(
+            1 for row in rows
+            if row.get(schema.total_field) is not None and abs(
+                sum((row.get(f) or Decimal(0) for f in schema.line_sum_fields), Decimal(0)) - row[schema.total_field]
+            ) <= Decimal("0.005")
+        )
+        if agree < schema.line_sum_min_share * len(rows):
+            errors.append(f"charges add up to the line total on only {agree} of {len(rows)} lines; "
+                          "a charge column is probably unmapped or mis-mapped")
     # anti-hallucination: stated numbers must literally appear in the source text
     for key in ("line_count", "total_amount", "invoice_id"):
         val = ct.get(key)

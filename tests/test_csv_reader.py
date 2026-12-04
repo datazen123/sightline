@@ -181,3 +181,44 @@ def test_sniff_delimiter_does_not_splitlines_whole_text(monkeypatch):
 def test_find_header_row_none_when_no_candidate():
     assert tables.find_header_row([]) is None
     assert tables.find_header_row([["x", "y"], ["1", "2", "3"]]) is None
+
+
+def test_footer_with_bare_line_count_note_is_a_footer():
+    from sightline.ingest.tables import split_footer
+
+    rows = [
+        ["T1", "GROUND", "$10.00"],
+        ["TOTAL", "", "42 lines", "$10.00"],
+        ["", "", "", ""],
+        ["-- end of report --"],
+    ]
+    first, lines = split_footer(rows)
+    assert first == 1
+    assert "Total: 10.00" in lines
+
+
+def test_footer_note_must_be_a_count_not_identity_text():
+    from sightline.ingest.tables import split_footer
+
+    rows = [["T1", "GROUND", "$10.00"], ["TOTAL", "GROUND", "$10.00"]]
+    assert split_footer(rows)[0] is None
+
+
+def test_plural_totals_label_is_a_footer():
+    from sightline.ingest.tables import split_footer
+
+    rows = [["T1", "GROUND", "10.00"], ["TOTALS", "", "1 shipments", "10.00"]]
+    first, lines = split_footer(rows)
+    assert first == 1
+    assert "Total: 10.00" in lines
+
+
+def test_footer_count_note_becomes_stated_line_count():
+    from sightline.ingest.mapping import extract_control_totals
+    from sightline.ingest.tables import split_footer
+
+    rows = [["T1", "GROUND", "$10.00"], ["T2", "GROUND", "$5.00"], ["TOTAL", "2 lines", "$15.00"]]
+    _, lines = split_footer(rows)
+    ct = extract_control_totals("\n".join(lines))
+    assert ct["line_count"] == 2
+    assert str(ct["total_amount"]) in {"15.00", "15"}

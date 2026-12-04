@@ -278,3 +278,16 @@ def test_blank_required_money_is_row_error():
 def test_optional_decimal_without_default_is_not_zero():
     spec = m.FieldSpec("fee", "decimal", required=False)
     assert m._parse("", spec, {}) is None
+
+
+def test_invoice_date_phrase_in_prose_is_not_a_label():
+    from sightline.ingest.mapping import _banner_dates
+
+    text = "Invoice Date: 2026-11-13\nRemit per terms. Disputes within 90 days of invoice date."
+    assert _banner_dates(text) == (["2026-11-13"], [])
+
+
+def test_unreadable_invoice_date_value_still_errors():
+    from sightline.ingest.mapping import _banner_dates
+
+    assert _banner_dates("Invoice Date: 5 March 2024")[1]
