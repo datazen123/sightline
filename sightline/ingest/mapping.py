@@ -104,26 +104,105 @@ def propose_heuristic(table: RawTable, schema: CanonicalSchema) -> Mapping:
     return Mapping(columns, value_maps, extract_control_totals(table.context_text), "heuristic")
 
 
-_MONEY = r"\$?\s*([0-9][0-9,]*\.[0-9]{2})"
+_MONEY = r"\$?[ \t]{0,5}([0-9][0-9,]*\.[0-9]{2})"
 
 
 def extract_control_totals(text: str) -> dict[str, Any]:
     """Pull stated control totals out of free text. Returns only numbers that
     literally appear in the text."""
     out: dict[str, Any] = {"line_count": None, "total_amount": None, "invoice_id": None, "invoice_date": None}
-    m = re.search(r"(?:line count|shipment lines|lines)\s*[:=,]?\s*(\d+)", text, re.I)
+    m = re.search(r"(?:line count|shipment lines|lines)[\s:=,]{0,40}(\d+)", text, re.I)
     if m:
         out["line_count"] = int(m.group(1))
-    m = re.search(r"(?:invoice total|amount due|total due|total)\s*[:=,]?\s*" + _MONEY, text, re.I)
+    m = re.search(r"(?:invoice total|amount due|total due|total)[\s:=,]{0,40}" + _MONEY, text, re.I)
     if m:
         out["total_amount"] = m.group(1).replace(",", "")
-    m = re.search(r"invoice\s*(?:no\.?|number|#)\s*[:=,]?\s*([A-Z0-9][A-Z0-9-]{3,})", text, re.I)
+    m = re.search(r"invoice[ \t]{0,5}(?:no\.?|number|#)[\s:=,]{0,40}([A-Z0-9][A-Z0-9-]{3,})", text, re.I)
     if m:
         out["invoice_id"] = m.group(1)
-    m = re.search(r"invoice date\s*[:=,]?\s*(\d{4}-\d{2}-\d{2})", text, re.I)
-    if m:
-        out["invoice_date"] = m.group(1)
+    found, errs = _banner_dates(text)
+    if len(set(found)) == 1 and not errs:
+        out["invoice_date"] = found[0]
     return out
+
+
+_DATE_TOKEN = (r"\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{4}|\d{1,2}-[A-Za-z]{3}-\d{4}"
+               r"|[A-Za-z]{3} \d{1,2}, \d{4}|\d{4}\b")
+# bounded on purpose: the text is untrusted, so no unbounded or overlapping quantifiers
+_DATE_LABEL = re.compile(r"invoice[\s_]{1,5}date[ \t]{0,20}[:=,]?[ \t]{0,20}([^\n]{0,80})", re.I)
+
+
+def _banner_dates(text: str) -> tuple[list[str], list[str]]:
+    """ISO dates and error messages for every 'Invoice Date' label in the text.
+    Blank, '-' and 'n/a' after a label are quiet; anything else unreadable is an error."""
+    found: list[str] = []
+    errs: list[str] = []
+    for lab in _DATE_LABEL.finditer(text):
+        seg = lab.group(1)
+        tok = re.match(_DATE_TOKEN, seg)
+        try:
+            if tok:
+                found.append(parse_date(tok.group()).isoformat())
+                continue
+            word = re.split(r"[,|;]", seg)[0].strip()
+            if word.lower() not in ("", "-", "n/a"):
+                raise ValueError(f"unsupported format {word[:80]!r}")
+        except ValueError as e:
+            errs.append(str(e))
+    return found, errs
+
+
+def _invoice_date_errors(text: str, ct: dict[str, Any] | None) -> list[str]:
+    found, errs = _banner_dates(text)
+    out = [f"invoice date in the document cannot be read: {e}" for e in errs[:3]]
+    if len(set(found)) > 1:
+        out.append("invoice date appears more than once with different values")
+    proposed = (ct or {}).get("invoice_date")
+    if proposed:
+        try:
+            iso = parse_date(str(proposed)).isoformat()
+        except ValueError as e:
+            out.append(f"invoice date proposed by the mapper cannot be read: {e}")
+        else:
+            if set(found) != {iso}:
+                out.append("invoice date proposed by the mapper disagrees with, or is absent from, the document")
+    return out
+
+
+_SLASH = re.compile(r"(\d{1,2})/(\d{1,2})/(\d{4})")
+
+
+def _slash_evidence(v: str) -> str | None:
+    """'MDY' if the second part is >12, 'DMY' if the first is, else None."""
+    m = _SLASH.fullmatch(v.strip())
+    if not m:
+        return None
+    a, b = int(m.group(1)), int(m.group(2))
+    return "MDY" if b > 12 and a <= 12 else "DMY" if a > 12 and b <= 12 else None
+
+
+def parse_date(raw: str, slash: str | None = None) -> date:
+    """Parse YYYY-MM-DD, MM/DD/YYYY, DD-Mon-YYYY or Mon DD, YYYY. A bare year is
+    rejected. A slash date is read in the given order ('MDY' or 'DMY'); with no
+    order it must be self-resolving (a part >12), otherwise it is ambiguous and
+    raises rather than guessing."""
+    v = raw.strip()
+    m = _SLASH.fullmatch(v)
+    if m:
+        a, b, y = int(m.group(1)), int(m.group(2)), int(m.group(3))
+        order = slash or _slash_evidence(v)
+        if order is None and not (a > 12 and b > 12 or 0 in (a, b)):
+            raise ValueError(f"ambiguous date {v[:80]!r}: could be MM/DD or DD/MM")
+        try:
+            return date(y, b, a) if order == "DMY" else date(y, a, b)
+        except ValueError:
+            raise ValueError(f"not a valid date: {v[:80]!r}") from None
+    for fmt in ("%Y-%m-%d", "%d-%b-%Y", "%b %d, %Y"):
+        try:
+            return datetime.strptime(v, fmt).date()
+        except ValueError:
+            pass
+    raise ValueError(f"not a date: {v[:80]!r}")
 
 
 MAPPING_SCHEMA = {
@@ -250,10 +329,10 @@ def parse_money(raw: str) -> Decimal:
     return -abs(d) if neg else d
 
 
-def _parse(value: str, spec: FieldSpec, vmap: dict[str, str]) -> Any:
+def _parse(value: str, spec: FieldSpec, vmap: dict[str, str], slash: str | None = None) -> Any:
     v = value.strip()
     if v == "":
-        if spec.required and spec.default is None:
+        if spec.required:
             raise ValueError("empty")
         return spec.default
     if spec.type == "str":
@@ -263,12 +342,7 @@ def _parse(value: str, spec: FieldSpec, vmap: dict[str, str]) -> Any:
     if spec.type == "decimal":
         return parse_money(v)
     if spec.type == "date":
-        for fmt in ("%Y-%m-%d", "%m/%d/%Y", "%d-%b-%Y"):
-            try:
-                return datetime.strptime(v, fmt).date()
-            except ValueError:
-                pass
-        raise ValueError(f"not a date: {v!r}")
+        return parse_date(v, slash)
     if spec.type == "enum":
         canon = vmap.get(v, v)
         if canon not in spec.enum:
@@ -283,6 +357,7 @@ def validate(table: RawTable, schema: CanonicalSchema, mapping: Mapping) -> Vali
     for f in schema.fields:
         col = mapping.columns.get(f.name)
         if col is None:
+            # a default is only a fallback for an unmapped column; blank cells in a mapped required field still fail
             if f.required and f.default is None:
                 errors.append(f"required field '{f.name}' is not mapped")
         elif col not in table.header:
@@ -301,13 +376,26 @@ def validate(table: RawTable, schema: CanonicalSchema, mapping: Mapping) -> Vali
 
     # 2. row-level type checks
     idx = {f.name: table.header.index(c) for f in schema.fields if (c := mapping.columns.get(f.name))}
+    orders: dict[str, str | None] = {}
+    for f in schema.fields:
+        if f.type != "date" or f.name not in idx:
+            continue
+        vals = [r.values[idx[f.name]] for r in table.rows if idx[f.name] < len(r.values)]
+        seen = {e for v in vals if (e := _slash_evidence(v))}
+        if len(seen) == 1:
+            orders[f.name] = seen.pop()
+        elif any(_SLASH.fullmatch(v.strip()) for v in vals):
+            errors.append(f"field '{f.name}': slash dates are ambiguous (cannot tell MM/DD from DD/MM)")
+    errors.extend(_invoice_date_errors(table.context_text, mapping.control_totals))
+    if errors:
+        return ValidationResult(False, errors, [])
     rows: list[dict[str, Any]] = []
     for r in table.rows:
         row: dict[str, Any] = {"_file": table.source_file, "_location": r.location}
         for f in schema.fields:
             raw = r.values[idx[f.name]] if f.name in idx and idx[f.name] < len(r.values) else ""
             try:
-                row[f.name] = _parse(raw, f, mapping.value_maps.get(f.name, {}))
+                row[f.name] = _parse(raw, f, mapping.value_maps.get(f.name, {}), orders.get(f.name))
             except ValueError as e:
                 errors.append(f"{r.location}: field '{f.name}': {e}")
         rows.append(row)
@@ -365,7 +453,8 @@ def ingest_table(table: RawTable, schema: CanonicalSchema, rejections: list[dict
         if result.ok:
             for row in result.rows:
                 row["_invoice_id"] = mapping.control_totals.get("invoice_id")
-                row["_invoice_date"] = mapping.control_totals.get("invoice_date")
+                d = mapping.control_totals.get("invoice_date")
+                row["_invoice_date"] = parse_date(str(d)).isoformat() if d else None  # validated above
             return result.rows, mapping
         rejections.append(log_rejection(table, mapping, result.errors))
     raise MappingRejected(table.source_file, rejections, last)
