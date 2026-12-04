@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+import csv
+
+import pytest
+
 from sightline.ingest import tables
 from sightline.ingest.tables import read_csv
 
@@ -87,6 +91,39 @@ def test_find_header_row_skips_banner_and_numeric_rows():
 def test_find_header_row_first_row_and_empty_cells_not_counted():
     assert tables.find_header_row([HDR, ["a", "b", "c"]]) == 0
     assert tables.find_header_row([["A", "", "B", ""], ["A", "B", "C"]]) == 1
+
+
+def test_banner_row_with_date_not_mistaken_for_header(tmp_path):
+    text = "Acme Carrier,Invoice,2024-03-05\nTracking,Service,Weight\nA1,Ground,2\n"
+    t = _read(tmp_path, text)
+    assert t.header == HDR
+    assert [r.values for r in t.rows] == [["A1", "Ground", "2"]]
+    assert tables.find_header_row([["a", "b", "2024/3/5"], HDR]) == 1
+    assert tables.find_header_row([["a", "b", "3/5/2024"], HDR]) == 1
+
+
+def test_oversized_cell_raises_with_file_and_line(tmp_path):
+    big = "x" * (csv.field_size_limit() + 10)
+    text = f"Tracking,Service,Weight\nA1,Ground,2\nA2,{big},5\nA3,Air,5\n"
+    with pytest.raises(ValueError, match=r"inv\.csv.*line 3"):
+        _read(tmp_path, text)
+
+
+def test_unclosed_quote_raises_instead_of_swallowing_rows(tmp_path):
+    text = 'Tracking,Service,Weight\nA1,"Ground,2\nA2,Air,5\n'
+    with pytest.raises(ValueError, match=r"inv\.csv.*line 2"):
+        _read(tmp_path, text)
+
+
+def test_cli_reports_value_error_without_traceback(monkeypatch, capsys):
+    from sightline import cli
+
+    def boom(_args):
+        raise ValueError("inv.csv: bad")
+
+    monkeypatch.setattr(cli, "cmd_audit", boom)
+    assert cli.main(["audit", "parcel_invoices"]) == 2
+    assert "inv.csv: bad" in capsys.readouterr().err
 
 
 def test_find_header_row_none_when_no_candidate():

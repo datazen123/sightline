@@ -7,6 +7,7 @@ Which column means what is decided later by the mapping layer.
 from __future__ import annotations
 
 import csv
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -47,10 +48,17 @@ def _is_numeric(s: str) -> bool:
     return True
 
 
+_DATE_RE = re.compile(r"\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[-/]\d{1,2}[-/]\d{4}")
+
+
+def _is_date(s: str) -> bool:
+    return len(s) <= 10 and _DATE_RE.fullmatch(s) is not None
+
+
 def find_header_row(rows: list[list[str]]) -> int | None:
-    """Index of the first row with >=3 non-empty, non-numeric labels."""
+    """Index of the first row with >=3 non-empty labels (not numbers or dates)."""
     for i, r in enumerate(rows):
-        labels = [c for c in (_clean(x) for x in r) if c and not _is_numeric(c)]
+        labels = [c for c in (_clean(x) for x in r) if c and not _is_numeric(c) and not _is_date(c)]
         if len(labels) >= 3:
             return i
     return None
@@ -81,7 +89,7 @@ def read_csv(path: Path) -> RawTable:
         return RawTable(path.name, [], [], "")
     # (physical start line, cells, is_comment) for every non-blank record
     recs: list[tuple[int, list[str], bool]] = []
-    reader = csv.reader(text.splitlines(keepends=True), delimiter=_sniff_delimiter(text))
+    reader = csv.reader(text.splitlines(keepends=True), delimiter=_sniff_delimiter(text), strict=True)
     prev = 0
     try:
         for rec in reader:
@@ -90,8 +98,12 @@ def read_csv(path: Path) -> RawTable:
             if not any(cells):
                 continue
             recs.append((start, cells, cells[0].startswith("#")))
-    except csv.Error:
-        pass  # keep what parsed cleanly; never crash on hostile input
+    except csv.Error as e:
+        # Never return a partial table: silently dropped rows understate totals.
+        raise ValueError(
+            f"{path.name}: CSV parsing stopped at the record starting on line {prev + 1} ({e}); "
+            "later rows were not read. Fix or re-export the file."
+        ) from e
     body = [r[1] for r in recs if not r[2]]
     h = find_header_row(body)
     if h is None:
