@@ -1,0 +1,12 @@
+{
+ "cre_dealroom.precision": 0.8,
+ "cre_dealroom.recall": 1.0,
+ "parcel_dev_r1.amounts_ok": 9,
+ "parcel_dev_r1.caught": 10,
+ "parcel_dev_r1.false_findings": 4,
+ "parcel_dev_r1.files_accepted": 3,
+ "parcel_dev_r1.injection_flagged": 0,
+ "parcel_dev_r1.recall": 0.625,
+ "parcel_invoices.precision": 1.0,
+ "parcel_invoices.recall": 1.0
+}

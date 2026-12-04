@@ -3,9 +3,10 @@
 ```
 studio/
 ├── .claude-plugin/plugin.json   plugin manifest
-├── agents/      8 subagents, one narrow job each
-├── skills/      5 workflows (/cto-studio:<name>)
+├── agents/      9 subagents, one narrow job each
+├── skills/      6 workflows (/cto-studio:<name>)
 ├── hooks/       secret scan, branch guard, post-edit check, action ledger
+├── tools/       ci_failure.py (CI explainer), metric_gate.py (before/after number per PR)
 ├── routines/    3 scheduled tasks (nightly, morning, weekly)
 ├── time/        human time log + report (the evidence)
 ├── evals/       per-agent evals → model choice
@@ -25,8 +26,19 @@ studio/
 | data-source-connector | mapping file + validation | read, edit, run | haiku |
 | ops-watcher | CI/logs → incident note | read, run, write notes | haiku |
 | founder-explainer | plain-English updates | read, write notes | haiku |
+| blind-pack-author | held-out test data + sealed key, never reads the repo | read, write, run (outside repo) | sonnet† |
+
+†Not yet evaluated; Sonnet authored the two Sightline packs that passed their own checks.
 
 \*Cheapest model that passed its eval (Haiku passed all 7 cases; one sample each). Implementer and test-writer have no regex-gradable eval and stay on Sonnet. Results: [`evals/README.md`](evals/README.md).
+
+## Metric gate
+
+Passing tests show the code matches its own tests, not that the product improved. Set `metrics` in
+`studio.config.json` to a command that prints one JSON object of numbers. `ship-a-feature` then records a
+baseline before coding and puts a before/after table in the PR. `regressed` blocks the PR; `no measured gain`
+on an issue that promised a better number opens the PR as a draft. Origin: in the Sightline rounds, 4 agent PRs
+moved a held-out score 0 → 0; debugging against the failing files moved it 0 → 10/16.
 
 ## Hooks
 

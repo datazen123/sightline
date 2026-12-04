@@ -42,7 +42,7 @@ packages = ["sightline", "agents", "server", "corpora", "api"]
 [tool.ruff]
 line-length = 110
 target-version = "py312"
-extend-exclude = ["web"]
+extend-exclude = ["web", "eval/packs"]  # packs are authored test data with their own checker
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]

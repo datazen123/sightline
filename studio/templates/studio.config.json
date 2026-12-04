@@ -2,5 +2,15 @@
   "check": "echo 'set your fast lint+test command here'",
   "check_timeout_s": 120,
   "ledger": "studio/ledger.jsonl",
-  "protected_branches": ["main", "master"]
+  "protected_branches": [
+    "main",
+    "master"
+  ],
+  "metrics": {
+    "command": "",
+    "higher_is_better": [],
+    "lower_is_better": [],
+    "must_not_drop": [],
+    "_help": "optional: a command printing one JSON object of numbers; see studio/tools/metric_gate.py"
+  }
 }
