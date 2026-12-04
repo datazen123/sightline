@@ -16,3 +16,5 @@
 {"ts": "2026-12-04T13:37:46Z", "session": "161a3435-02b", "event": "PostToolUse", "agent": "main", "tool": "Agent", "target": "cto-studio:planner"}
 {"ts": "2026-12-04T13:37:52Z", "session": "161a3435-02b", "event": "PostToolUse", "agent": "main", "tool": "Bash", "target": "python3 studio/time/studio_time.py agent --issue 11 --agent planner --model haiku --tokens 51066 --seconds 89"}
 {"ts": "2026-12-04T13:37:54Z", "session": "161a3435-02b", "event": "PostToolUse", "agent": "main", "tool": "Edit", "target": "/home/user/sightline/STATUS.md"}
+{"ts": "2026-12-04T13:37:56Z", "session": "161a3435-02b", "event": "PostToolUse", "agent": "main", "tool": "Bash", "target": "git add STATUS.md studio/ledger.jsonl && git commit -q -m \"docs: #11 sized L, split proposed, work blocked on human deci"}
+{"ts": "2026-12-04T13:38:00Z", "session": "161a3435-02b", "event": "Stop", "agent": "main", "tool": "", "target": ""}
