@@ -152,7 +152,7 @@ def _fits(spec: FieldSpec, header: str, values: list[str]) -> bool:
     if "zip" in toks:
         return all(re.fullmatch(r"\d{5}", x) for x in v) and _direction(_tokens(header)) == _direction(list(toks))
     if "zone" in toks:
-        return all(re.fullmatch(r"\d", x) and 2 <= int(x) <= 8 for x in v)
+        return _abbreviates(header, spec) and all(re.fullmatch(r"\d", x) and 2 <= int(x) <= 8 for x in v)
     if "tracking" in toks:
         return (len(set(v)) == len(v) and all(re.fullmatch(r"[A-Za-z0-9]{2,}", x) and re.search(r"\d", x)
                                               and (re.search(r"[A-Za-z]", x) or len(x) >= 10) for x in v))
@@ -202,14 +202,22 @@ def propose_by_content(table: RawTable, schema: CanonicalSchema) -> Mapping:
     # billed weight is never below actual weight: accept only a single column pair that satisfies it
     act, bil = weights["actual"], weights["billed"]
     if act or bil:
-        nums = {h: d for h in data if h not in used() and (d := _decimals([x.strip() for x in data[h]])) is not None}
-        pairs = [(x, y) for x in nums for y in nums if x != y and nums[x] != nums[y]
-                 and all(b >= a for a, b in zip(nums[x], nums[y], strict=True))
-                 and (not columns.get("actual_weight") or x == columns["actual_weight"])
-                 and (not columns.get("billed_weight") or y == columns["billed_weight"])]
+        free = [h for h in data if h not in used()]
+        nums = {h: d for h in free if (d := _decimals([x.strip() for x in data[h]])) is not None}
+        # a numeric-looking column that fails to parse ("10 lb") might be the real one: refuse to guess
+        unparsed = any(all(re.match(r"[\s$(+\-−]*\d", x) for x in data[h] if x.strip()) and any(x.strip() for x in data[h])
+                        for h in free if h not in nums)
+        pairs = [] if unparsed else [
+            (x, y) for x in nums for y in nums if x != y and nums[x] != nums[y]
+            and all(b >= a for a, b in zip(nums[x], nums[y], strict=True))
+            and (not columns.get("actual_weight") or x == columns["actual_weight"])
+            and (not columns.get("billed_weight") or y == columns["billed_weight"])]
         if len(pairs) == 1:
-            columns[act or "actual_weight"] = columns.get(act or "actual_weight") or pairs[0][0]
-            columns[bil or "billed_weight"] = columns.get(bil or "billed_weight") or pairs[0][1]
+            known = {f.name for f in schema.fields}
+            for name, col in (("actual_weight", pairs[0][0]), ("billed_weight", pairs[0][1])):
+                name = {"actual_weight": act, "billed_weight": bil}[name] or name
+                if name in known:
+                    columns[name] = columns.get(name) or col
     return Mapping(columns, value_maps, base.control_totals, "content")
 
 

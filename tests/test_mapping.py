@@ -149,8 +149,6 @@ def test_dropping_credit_lines_fails_reconciliation():
 
 
 # --- offline content inference (issue #7) ------------------------------------
-# Assumed API: m.propose_by_content(table, schema) -> Mapping (proposed_by "content"),
-# which itself starts from propose_heuristic and only fills still-unmapped required fields.
 def tab(header, rows, total, count=None):
     return RawTable("t.csv", header, [RawRow(f"row {i + 2}", list(r)) for i, r in enumerate(rows)],
                     f"Line Count: {count or len(rows)}\nInvoice Total: ${total}")
@@ -189,9 +187,26 @@ def test_content_uses_header_direction_for_zips():
 
 
 def test_content_zone_is_small_ints_and_excludes_dimensions():
-    t = tab(["Band", "Len", "Total"], [("7", "9", "5.00"), ("4", "21", "7.50"), ("6", "9", "1.00"), ("3", "21", "2.00")], "15.50")
+    t = tab(["Zne", "Len", "Total"], [("7", "9", "5.00"), ("4", "21", "7.50"), ("6", "9", "1.00"), ("3", "21", "2.00")], "15.50")
     c = cols(t, sch(m.FieldSpec("zone", "int")))
-    assert c["zone"] == "Band" and "Len" not in c.values()
+    assert c["zone"] == "Zne" and "Len" not in c.values()
+
+
+def test_content_zone_needs_a_zone_header_not_just_small_ints():
+    t = tab(["Tracking", "Pcs", "Total"], [("CP1", "7", "5.00"), ("CP2", "3", "7.50"), ("CP3", "2", "1.25")], "13.75")
+    assert cols(t, sch(m.FieldSpec("tracking_number", "str", synonyms=["tracking"]),
+                       m.FieldSpec("zone", "int"))).get("zone") is None
+
+
+def test_content_weight_refuses_to_guess_when_a_candidate_does_not_parse():
+    t = tab(["Wt", "Pcs", "Rated", "Total"], [("7.3", "30", "10 lb", "5.00"), ("22", "40", "22 lb", "7.50")], "12.50")
+    c = cols(t, sch(m.FieldSpec("actual_weight", "decimal"), m.FieldSpec("billed_weight", "decimal")))
+    assert c.get("billed_weight") is None
+
+
+def test_content_weight_only_writes_fields_in_the_schema():
+    t = tab(["Scale", "Rated", "Total"], [("7.3", "10", "5.00"), ("22", "22", "7.50")], "12.50")
+    assert "billed_weight" not in cols(t, sch(m.FieldSpec("actual_weight", "decimal")))
 
 
 def test_content_reads_abbreviated_headers_from_canonical_tokens():
@@ -259,7 +274,7 @@ ACC = m.CanonicalSchema("acc", [m.FieldSpec("tracking_number", "str"), m.FieldSp
 
 
 def test_unseen_headers_are_mapped_offline_and_validate():
-    t = tab(["Ref", "Day", "Kind", "Zip To", "Band", "Gross"],
+    t = tab(["Ref", "Day", "Kind", "Zip To", "Zne", "Gross"],
             [("CP090001828", "2026-09-01", "GND", "60601", "7", "5.00"),
              ("CP090001829", "2026-09-02", "2DA", "10001", "4", "7.50"),
              ("CP090001830", "2026-09-03", "GND", "30301", "6", "10.00")], "22.50")
