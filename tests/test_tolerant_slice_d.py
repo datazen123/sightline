@@ -1,5 +1,4 @@
 """Issue #11 slice D: combined dimension cells, blank-as-zero fees, negative discounts, owner-decision guards."""
-from datetime import date
 from decimal import Decimal as D
 
 import pytest
@@ -34,6 +33,35 @@ def test_parse_dimensions_error_truncates_untrusted_text():
     assert "z" * 81 not in str(ei.value)
 
 
+def test_parse_dimensions_rejects_overlong_input_before_regex():
+    with pytest.raises(ValueError) as ei:
+        m.parse_dimensions("1x" * 101 + " " * 50)
+    assert "too long" in str(ei.value) and len(str(ei.value)) < 200
+
+
+DIMS = m.CanonicalSchema("d", [m.FieldSpec("dims", "dimensions"), m.FieldSpec("total", "decimal")], "total")
+
+
+def run_dims(cells):
+    t = RawTable("t.csv", ["Dims", "Total"],
+                 [RawRow(f"row {i + 2}", [c, "1.00"]) for i, c in enumerate(cells)],
+                 f"Line Count: {len(cells)}\nInvoice Total: ${len(cells)}.00")
+    return m.validate(t, DIMS, m.Mapping({"dims": "Dims", "total": "Total"}, {},
+                                         m.extract_control_totals(t.context_text), "test"))
+
+
+def test_validate_splits_dimensions_cell_into_three_decimal_keys():
+    res = run_dims(["12 x 8 x 6.5 in"])
+    assert res.ok, res.errors
+    row = res.rows[0]
+    assert (row["dims_length"], row["dims_width"], row["dims_height"]) == (D("12"), D("8"), D("6.5"))
+
+
+def test_validate_malformed_dimensions_is_a_row_error():
+    res = run_dims(["12x8"])
+    assert not res.ok and any("row 2" in e and "'dims'" in e for e in res.errors)
+
+
 # --- 2. blank-as-zero only for optional fees with a decimal default --------
 FEE = m.FieldSpec("fee", "decimal", required=False, default=D(0))
 NOTE = m.FieldSpec("note", "decimal", required=False)
@@ -52,6 +80,12 @@ def test_blank_optional_fee_with_decimal_default_is_decimal_zero():
     res = run([["1.00", "", "3.00"]])
     assert res.ok, res.errors
     assert res.rows[0]["fee"] == D(0) and isinstance(res.rows[0]["fee"], D)
+
+
+def test_int_default_on_decimal_field_is_coerced_to_decimal():
+    spec = m.FieldSpec("fee", "decimal", required=False, default=0)
+    got = m._parse("", spec, {})
+    assert got == D(0) and isinstance(got, D)
 
 
 def test_blank_optional_decimal_without_default_stays_none_in_validate():
@@ -107,4 +141,4 @@ def test_all_ambiguous_slash_column_is_refused_not_guessed():
     res = m.validate(t, s, m.Mapping({"ship_date": "Date", "total": "Total"}, {},
                                      m.extract_control_totals(t.context_text), "test"))
     assert not res.ok and any("ambiguous" in e for e in res.errors)
-    assert date(2024, 3, 4) not in [r.get("ship_date") for r in res.rows]
+    assert res.rows == [] and len(res.errors) == 1
