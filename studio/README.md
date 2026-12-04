@@ -37,7 +37,7 @@ studio/
 Passing tests show the code matches its own tests, not that the product improved. Set `metrics` in
 `studio.config.json` to a command that prints one JSON object of numbers. `ship-a-feature` then records a
 baseline before coding and puts a before/after table in the PR. `regressed` blocks the PR; `no measured gain`
-on an issue that promised a better number opens the PR as a draft. Origin: in the Sightline rounds, 4 agent PRs
+on an issue that promised a better number opens the PR as a draft. Origin: in the Sightline rounds, 6 agent PRs
 moved a held-out score 0 → 0; debugging against the failing files moved it 0 → 10/16.
 
 ## Hooks

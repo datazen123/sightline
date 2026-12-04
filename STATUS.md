@@ -9,7 +9,7 @@ _Last updated: 2026-12-04 by the orchestrating agent_
 | In progress | #14 follow-up: evidence gaps (bare weight, freight, total, postal, dt, resid Y/N, combined dims) | committed on `claude/beautiful-gates-42syje-14`, not pushed; last dims-unit fix not re-reviewed (2-loop limit); needs a human: `kg` bare weight maps to lb field with no conversion |
 | In progress | #14 round 3: CSV/XLSX shared footer rule, midnight/banner dates, bare postal = dest_zip (ZIP+4 → 5), kg/oz → lb conversion | committed, not pushed; loop-2 fixes not re-reviewed (2-loop limit); needs a human: review, `claims_csv` formula injection (pre-existing) |
 | In progress | Round 3: metric gate (`eval/metrics.py`, `studio/tools/metric_gate.py`); dev pack `eval/packs/parcel_dev_r1` | header-mapping robustness, prompt-injection guard, 3PL (third-party logistics) corpus, email intake |
-| Blocked | Real-model evals | no LLM (large language model) key in this environment; all scores are offline (mock provider) |
+| Blocked | Real-model evals (R2 blind pack 0/15 offline; the LLM mapper is unmeasured) | no LLM (large language model) key in this environment; all scores are offline (mock provider) |
 | **Needs a human** | Merge decisions; make repo private | say "merge PR N" |
 | CI on main | 🟢 | 121 tests, eval 10/10 parcel, 4/4 CRE (commercial real estate) |
 | Blocked | #11 messy carrier exports | planner sized it L (~430 lines, over the 300 limit); needs a human to approve a split: A dates + banner date, B CSV reader, C XLSX header + footer total, D dims + blank-as-zero |
@@ -28,3 +28,13 @@ _Last updated: 2026-12-04 by the orchestrating agent_
 | Parcel eval | recall 10/10, precision 1.00, amounts 8/8 |
 | CRE eval | recall 4/4, precision 0.80 |
 | Stress (renamed CSV headers + XLSX total off by $1) | recall 1/10. The XLSX rejection is by design (5 of the misses); the CSV rejection is the fixable gap (4 misses) |
+
+## Rounds 1–3 (2026-12-04, offline)
+
+| Measure | Baseline | Now |
+|---|---|---|
+| Dev pack R1 (`eval/packs/parcel_dev_r1`) | 0/16 | 10/16, precision 0.71, amounts 9/9 |
+| Blind pack R2 (held outside the repo) | 0/15 | 0/15; injection line flagged |
+| Tests | 121 | 550 |
+
+Full report: cto-studio `proof/SIGHTLINE_ROUNDS.md`.
