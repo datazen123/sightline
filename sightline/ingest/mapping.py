@@ -91,7 +91,7 @@ _VOCAB = {
 }
 _UNIT_EVIDENCE = {"lb": "weight", "lbs": "weight", "kg": "weight", "in": "dimensions"}
 _STOPWORDS = {"to", "from", "of", "the", "a", "an", "and", "for", "in", "is"}
-_NON_INCH_UNITS = {"cm", "mm", "m", "ft", "feet", "meters", "metres", "centimeters", "millimeters"}
+_INCH_UNITS = {"in", "inch", "inches"}  # a bracketed dimension unit must be one of these or a layout label
 _YES = {"y", "yes"}
 _NO = {"n", "no"}
 _GENERIC = {"charge", "weight"}  # shared by many fields, so alone they never decide
@@ -117,8 +117,9 @@ def tokenize_header(h: str) -> tuple[list[str], list[str]]:
 
 
 def _bad_dim_unit(h: str) -> bool:
-    """A dimension header that declares a non-inch unit; the rules are in inches, so never map it."""
-    return bool(set(tokenize_header(h)[1]) & _NON_INCH_UNITS)
+    """A dimension header whose bracketed unit is not inches or a layout label (lxwxh, l x w x h, lwh);
+    the rules are in inches, so never map it."""
+    return any(u not in _INCH_UNITS and not re.fullmatch(r"[lwhx]+", u) for u in tokenize_header(h)[1])
 
 
 def _yes_no_flag(col: str, f: FieldSpec) -> bool:
