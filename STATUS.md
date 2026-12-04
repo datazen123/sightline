@@ -5,6 +5,9 @@ _Last updated: 2026-12-04 by the orchestrating agent_
 | Area | State | Note |
 |---|---|---|
 | Shipped this week | CTO studio installed | `studio/`, `CLAUDE.md`, `studio.config.json`; install took under 1 s plus about 3 min of config |
+| Shipped | #14 header-token offline mapping | `tokenize_header` plus a mutual-best token pass after exact synonyms in `propose_heuristic`; values confirm, never create, a mapping |
+| In progress | #14 follow-up: evidence gaps (bare weight, freight, total, postal, dt, resid Y/N, combined dims) | committed on `claude/beautiful-gates-42syje-14`, not pushed; last dims-unit fix not re-reviewed (2-loop limit); needs a human: `kg` bare weight maps to lb field with no conversion |
+| In progress | #14 round 3: CSV/XLSX shared footer rule, midnight/banner dates, bare postal = dest_zip (ZIP+4 → 5), kg/oz → lb conversion | committed, not pushed; loop-2 fixes not re-reviewed (2-loop limit); needs a human: review, `claims_csv` formula injection (pre-existing) |
 | In progress | Round 1 improvements | header-mapping robustness, prompt-injection guard, 3PL (third-party logistics) corpus, email intake |
 | Blocked | Real-model evals | no LLM (large language model) key in this environment; all scores are offline (mock provider) |
 | **Needs a human** | Merge decisions; make repo private | say "merge PR N" |
