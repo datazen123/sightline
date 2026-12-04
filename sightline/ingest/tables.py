@@ -7,7 +7,10 @@ Which column means what is decided later by the mapping layer.
 from __future__ import annotations
 
 import csv
+import io
+import re
 from dataclasses import dataclass, field
+from itertools import islice
 from pathlib import Path
 
 
@@ -35,22 +38,99 @@ def _clean(v) -> str:
     return str(v).replace("\n", " ").strip()
 
 
+_DELIMS = ",;\t|"
+_SNIFF_LINES = 20
+
+
+def _is_numeric(s: str) -> bool:
+    try:
+        float(s.replace(",", ""))
+    except ValueError:
+        return False
+    return True
+
+
+_DATE_RE = re.compile(r"\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[-/]\d{1,2}[-/]\d{4}")
+
+
+def _is_date(s: str) -> bool:
+    return len(s) <= 10 and _DATE_RE.fullmatch(s) is not None
+
+
+def find_header_row(rows: list[list[str]]) -> int | None:
+    """Index of the first row with >=3 non-empty labels (not numbers or dates)."""
+    for i, r in enumerate(rows):
+        labels = [c for c in (_clean(x) for x in r) if c and not _is_numeric(c) and not _is_date(c)]
+        if len(labels) >= 3:
+            return i
+    return None
+
+
+def _sniff_delimiter(text: str) -> str:
+    """Pick the delimiter giving the most consistent multi-field rows (quote-aware)."""
+    sample = list(islice(io.StringIO(text, newline=""), _SNIFF_LINES))
+    best, best_score = ",", (0, 0)
+    for d in _DELIMS:
+        try:
+            counts = [len(r) for r in csv.reader(sample, delimiter=d) if r]
+        except csv.Error:
+            continue
+        multi = [n for n in counts if n >= 2]
+        if not multi:
+            continue
+        modal = max(set(multi), key=lambda n: (multi.count(n), n))
+        score = (multi.count(modal), modal)
+        if score > best_score:
+            best, best_score = d, score
+    return best
+
+
 def read_csv(path: Path) -> RawTable:
+    text = path.read_text(errors="replace")
+    if not text.strip():
+        return RawTable(path.name, [], [], "")
+    # (physical start line, cells, is_comment) for every non-blank record
+    recs: list[tuple[int, list[str], bool]] = []
+    # StringIO(newline="") ends lines only at \n, \r\n or \r; str.splitlines also breaks on
+    # U+2028, U+0085, form feed etc., which csv treats as ordinary cell characters.
+    reader = csv.reader(io.StringIO(text, newline=""), delimiter=_sniff_delimiter(text), strict=True)
+    prev = 0
+    try:
+        for rec in reader:
+            start, prev = prev + 1, reader.line_num
+            cells = [_clean(c) for c in rec]
+            if not any(cells):
+                continue
+            recs.append((start, cells, cells[0].startswith("#")))
+    except csv.Error as e:
+        # Never return a partial table: silently dropped rows understate totals.
+        raise ValueError(
+            f"{path.name!r}: CSV parsing stopped at the record starting on line {prev + 1} ({e}); "
+            "later rows were not read. Fix or re-export the file."
+        ) from e
+    plain = [i for i, r in enumerate(recs) if not r[2]]
+    h = find_header_row([recs[i][1] for i in plain])
+    if h is None:
+        h = 0 if plain else None
+    # '#' rows are comments only before the header or when they are a single cell;
+    # a multi-cell '#...' row after the header is data and must not be dropped.
+    hdr_at = plain[h] if h is not None else len(recs)
     context: list[str] = []
-    header: list[str] | None = None
+    header: list[str] = []
     rows: list[RawRow] = []
-    with path.open(newline="") as f:
-        for lineno, rec in enumerate(csv.reader(f), start=1):
-            if not rec or all(not c.strip() for c in rec):
-                continue
-            if rec[0].lstrip().startswith("#"):
-                context.append(",".join(rec).lstrip("# ").strip())
-                continue
-            if header is None:
-                header = [_clean(c) for c in rec]
-                continue
-            rows.append(RawRow(f"row {lineno}", [_clean(c) for c in rec]))
-    return RawTable(path.name, header or [], rows, "\n".join(context))
+    seen = -1  # index among non-comment records
+    for i, (start, cells, hashed) in enumerate(recs):
+        if hashed and (i < hdr_at or sum(1 for c in cells if c) == 1):
+            context.append(",".join(c for c in cells if c).lstrip("# ").strip())
+            continue
+        seen += 1
+        if seen == h:
+            header = cells
+        elif h is None or seen < h:
+            context.append(",".join(c for c in cells if c))
+        else:
+            rows.append(RawRow(f"row {start}", cells))
+    return RawTable(path.name, header, rows, "\n".join(context))
 
 
 def read_xlsx(path: Path) -> RawTable:
@@ -113,4 +193,4 @@ def read_any(path: Path) -> RawTable:
         return read_xlsx(path)
     if suffix == ".pdf":
         return read_pdf_table(path)
-    raise ValueError(f"Unsupported file type: {path.name}")
+    raise ValueError(f"Unsupported file type: {path.name!r}")
