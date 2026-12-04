@@ -7,6 +7,7 @@ Which column means what is decided later by the mapping layer.
 from __future__ import annotations
 
 import csv
+import io
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -89,7 +90,9 @@ def read_csv(path: Path) -> RawTable:
         return RawTable(path.name, [], [], "")
     # (physical start line, cells, is_comment) for every non-blank record
     recs: list[tuple[int, list[str], bool]] = []
-    reader = csv.reader(text.splitlines(keepends=True), delimiter=_sniff_delimiter(text), strict=True)
+    # StringIO(newline="") ends lines only at \n, \r\n or \r; str.splitlines also breaks on
+    # U+2028, U+0085, form feed etc., which csv treats as ordinary cell characters.
+    reader = csv.reader(io.StringIO(text, newline=""), delimiter=_sniff_delimiter(text), strict=True)
     prev = 0
     try:
         for rec in reader:

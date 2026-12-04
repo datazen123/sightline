@@ -76,6 +76,14 @@ def test_row_locations_use_physical_line_numbers(tmp_path):
     assert [r.location for r in t.rows] == ["row 4", "row 6"]
 
 
+@pytest.mark.parametrize("sep", [" ", " ", "\u0085", "\x0c", "\x0b", "\x1c"])
+def test_unicode_line_separators_do_not_split_records(tmp_path, sep):
+    t = _read(tmp_path, f"Tracking,Service,Weight\nA1,Ground{sep}Res,2\n")
+    assert len(t.rows) == 1
+    assert t.rows[0].values == ["A1", f"Ground{sep}Res", "2"]
+    assert t.rows[0].location == "row 2"
+
+
 def test_numeric_row_not_mistaken_for_header(tmp_path):
     text = "100,200,300\nTracking,Service,Weight\nA1,Ground,2\n"
     t = _read(tmp_path, text)
