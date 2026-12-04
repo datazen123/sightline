@@ -10,8 +10,8 @@ rules + error types ─► blind-pack-author (no repo access, own layouts) ─�
 ```
 
 ## Why
-Agents that write their own tests can ship passing code that moves nothing. In one Sightline round, 4 PRs and
-about 2,600 lines of agent code left a held-out score at 0/16. The number moved only when someone looked at
+Agents that write their own tests can ship passing code that moves nothing. In one Sightline round, 6 PRs and
+about 2,700 lines of agent code left a held-out score at 0/16. The number moved only when someone looked at
 real failing files.
 
 ## Steps

@@ -15,6 +15,7 @@ from pathlib import Path
 
 from corpora.parcel_invoices import rules
 from corpora.parcel_invoices.contract import RateAgreement, parse_rate_agreement, verify_terms
+from sightline.core import injection
 from sightline.core.explain import explain
 from sightline.core.plugins import CorpusPlugin
 from sightline.core.schema import Citation, Finding
@@ -203,8 +204,11 @@ class ParcelInvoiceAudit(CorpusPlugin):
 
     def load_lines(self, invoices: list[Path]) -> list[dict]:
         lines: list[dict] = []
+        self.injection_flags: list[Finding] = []
         for inv in invoices:
             table = read_any(inv)
+            flags = injection.scan(table)
+            self.injection_flags.extend(flags)
             try:
                 rows, mapping = ingest_table(table, INVOICE_SCHEMA, self.rejected_mappings)
             except MappingRejected:
@@ -216,6 +220,10 @@ class ParcelInvoiceAudit(CorpusPlugin):
                  "invoice_date": mapping.control_totals.get("invoice_date"),
                  "stated_total": mapping.control_totals.get("total_amount")})
             lines.extend(rows)
+            for f in flags:
+                loc = f.citations[0].location
+                f.keys["tracking_numbers"] = [ln["tracking_number"] for ln in rows
+                                              if ln.get("_file") == inv.name and ln.get("_location") == loc]
         return lines
 
     def audit(self, files: list[Path]) -> list[Finding]:
@@ -255,6 +263,9 @@ class ParcelInvoiceAudit(CorpusPlugin):
                 amount_usd=None if h.amount is None else float(h.amount),
                 facts=facts, keys=keys, citations=cites,
             ))
+        for f in self.injection_flags:
+            f.id, f.corpus = f"P{len(findings) + 1:03d}", self.config.name
+            findings.append(f)
         self.stats["lines"] = len(lines)
         self.stats["recoverable_usd"] = round(sum(f.amount_usd or 0 for f in findings
                                                   if f.classification == "verifiable"), 2)

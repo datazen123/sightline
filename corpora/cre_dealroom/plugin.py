@@ -26,9 +26,11 @@ from pathlib import Path
 
 from agents.llm import call_structured, register_mock
 from server.ingest import DocumentIndex
+from sightline.core import injection
 from sightline.core.explain import explain
 from sightline.core.plugins import REPO_ROOT, CorpusPlugin
 from sightline.core.schema import Citation, Finding
+from sightline.ingest.tables import RawTable
 
 FIXTURE = REPO_ROOT / "eval" / "fixtures" / "cre_llm_fixture.json"
 
@@ -189,7 +191,11 @@ class CreDealRoomAudit(CorpusPlugin):
                 keys={"topic": item["topic"]},
                 citations=[Citation(file=fname.get(e["doc_id"], e["doc_id"]), location=f"page {e['page']}",
                                     snippet=e["snippet"]) for e in ev]))
+        for doc_id, doc in index.documents.items():
+            pages = dict(enumerate(doc.pages, start=1))
+            findings += injection.scan(RawTable(fname.get(doc_id, doc_id), [], [], "", pages))
         for i, f in enumerate(findings, start=1):
+            f.corpus = self.config.name
             f.id = f"C{i:03d}"
         return explain(findings, template)
 
