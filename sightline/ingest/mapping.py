@@ -89,11 +89,14 @@ _VOCAB = {
 _UNIT_EVIDENCE = {"lb": "weight", "lbs": "weight", "kg": "weight", "in": "dimensions"}
 _STOPWORDS = {"to", "from", "of", "the", "a", "an", "and", "for", "in"}
 _GENERIC = {"charge", "weight"}  # shared by many fields, so alone they never decide
+_WEAK = {"number", "date"}  # same: never the only overlap ("#", "No", "Number" are row indexes)
+_DIM_FIELDS = {"length", "width", "height"}  # a "(in)" unit on their header is explained by the field
 
 
 def tokenize_header(h: str) -> tuple[list[str], list[str]]:
     """Lowercase word tokens of a header (camelCase and punctuation split, '#' kept,
     abbreviations expanded) and the bracketed unit tokens, which are not word tokens."""
+    h = h[:256]  # headers are untrusted; bound the regex work
     units = [u.lower() for b in re.findall(r"\(([^)]*)\)|\[([^\]]*)\]", h) for u in re.findall(r"[A-Za-z]+", "".join(b))]
     bare = re.sub(r"\([^)]*\)|\[[^\]]*\]", " ", h)
     words = re.findall(r"#|[A-Z]?[a-z]+|[A-Z]+(?![a-z])|[0-9]+", bare)
@@ -109,6 +112,8 @@ def _values_fit(table: RawTable, col: str, f: FieldSpec) -> bool:
     i = table.header.index(col)
     vals = [r.values[i] for r in table.rows if i < len(r.values) and r.values[i].strip()]
     ok_enum = {_norm(x) for c, s in f.enum_synonyms.items() for x in (c, *s)} | {_norm(x) for x in f.enum}
+    if f.name.endswith("_zip") and not all(re.fullmatch(r"\d{5}(-\d{4})?", v.strip()) for v in vals):
+        return False  # str values would confirm anything; a zip column must hold zips
     try:
         for v in vals:
             if f.type == "enum" and _norm(v) in ok_enum:
@@ -125,9 +130,11 @@ def _token_pass(table: RawTable, schema: CanonicalSchema, columns: dict[str, str
     fields = [f for f in schema.fields if not columns[f.name]]
     heads = [h for h in table.header if h not in used]
     ftok = {f.name: {t for c in [f.name.replace("_", " "), *f.synonyms] for t in tokenize_header(c)[0]} for f in fields}
-    # generic tokens add to a score but cannot start one: at least one specific token must overlap.
-    # Every non-generic header token must be explained by the field (empty residual), so "Invoice Date" is not ship_date.
-    score = {(f.name, h): len(o) * bool(o - _GENERIC) * (not ht - _GENERIC - ftok[f.name])
+    # generic and weak tokens add to a score but cannot start one: at least one specific token must overlap.
+    # Every header token must be explained by the field's own tokens (empty residual), so "Invoice Date" is
+    # not ship_date and "Length Charge" is not length.
+    score = {(f.name, h): len(o) * bool(o - _GENERIC - _WEAK)
+             * (not ht - ftok[f.name] - ({"dimensions"} if f.name in _DIM_FIELDS else set()))
              for f in fields for h in heads
              for ht in [_header_tokens(h) - _STOPWORDS] for o in [ftok[f.name] & ht]}
 

@@ -94,8 +94,7 @@ def test_stopword_only_overlap_maps_nothing():
 
 
 def test_exact_synonym_beats_token_match():
-    # Regression guard: passes on current code. carrier_tracking is listed first so a
-    # token pass that ran before exact synonyms would hand it the column.
+    # Basic exact-synonym case; ordering is guarded by test_exact_synonym_runs_before_token_pass.
     schema = m.CanonicalSchema("trk", [
         m.FieldSpec("carrier_tracking", "str", required=False),
         m.FieldSpec("tracking_number", "str", synonyms=["tracking"]),
@@ -104,3 +103,53 @@ def test_exact_synonym_beats_token_match():
     got = cols(t, schema)
     assert got["tracking_number"] == "Tracking"
     assert got["carrier_tracking"] is None
+
+
+def test_exact_synonym_runs_before_token_pass():
+    # carrier_tracking is listed first and would win "TrackingNumber" on tokens alone
+    # (it explains both tokens, waybill explains neither); the exact synonym must take it first.
+    schema = m.CanonicalSchema("trk2", [
+        m.FieldSpec("carrier_tracking", "str", required=False, synonyms=["tracking num"]),
+        m.FieldSpec("waybill", "str", synonyms=["trackingnumber"]),
+    ], total_field="waybill")
+    t = table(["TrackingNumber"], ["CP090001828", "CP090001829"])
+    got = cols(t, schema)
+    assert got["waybill"] == "TrackingNumber"
+    assert got["carrier_tracking"] is None
+
+
+def test_length_and_height_charge_do_not_map_to_dimensions():
+    for header in ("Length Charge", "Height Charge"):
+        t = table([header], ["4.10", "5.25"])
+        got = cols(t)
+        assert got["length"] is None and got["height"] is None
+
+
+def test_freight_charge_still_maps_via_own_tokens():
+    t = table(["Freight Charge"], ["4.10", "5.25"])
+    assert cols(t)["freight"] == "Freight Charge"
+
+
+def test_bare_number_headers_map_nothing():
+    for header in ("#", "No", "Number"):
+        t = table([header], ["1", "2"])
+        assert cols(t)["tracking_number"] is None
+
+
+def test_city_values_do_not_map_to_zip():
+    t = table(["Destination"], ["Seattle", "New York"])
+    assert cols(t)["dest_zip"] is None
+    t = table(["Destination"], ["98101", "10001-1234", "02134"])
+    assert cols(t)["dest_zip"] == "Destination"
+
+
+def test_dimension_headers_with_unit_map():
+    t = table(["Len (in)", "Wid (in)", "Ht (in)"], ["10", "12"], ["8", "9"], ["4", "5"])
+    got = cols(t)
+    assert (got["length"], got["width"], got["height"]) == ("Len (in)", "Wid (in)", "Ht (in)")
+
+
+def test_pathological_header_is_capped():
+    tokens, _ = m.tokenize_header("a" * 300 + " b")
+    assert tokens == ["a" * 256]
+    m.tokenize_header("(" * 50000)
