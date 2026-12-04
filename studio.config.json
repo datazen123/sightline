@@ -5,5 +5,28 @@
   "protected_branches": [
     "main",
     "master"
-  ]
+  ],
+  "metrics": {
+    "command": "uv run -q python eval/metrics.py",
+    "higher_is_better": [
+      "parcel_invoices.recall",
+      "parcel_invoices.precision",
+      "cre_dealroom.recall",
+      "cre_dealroom.precision",
+      "parcel_dev_r1.caught",
+      "parcel_dev_r1.recall",
+      "parcel_dev_r1.amounts_ok",
+      "parcel_dev_r1.files_accepted",
+      "parcel_dev_r1.injection_flagged"
+    ],
+    "lower_is_better": [
+      "parcel_dev_r1.false_findings"
+    ],
+    "must_not_drop": [
+      "parcel_invoices.recall",
+      "cre_dealroom.recall",
+      "parcel_dev_r1.caught",
+      "parcel_dev_r1.amounts_ok"
+    ]
+  }
 }

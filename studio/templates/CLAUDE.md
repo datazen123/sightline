@@ -21,7 +21,7 @@
 8. **No secrets or client data in the repo.** Synthetic or anonymised samples only.
 
 ## Workflow
-`/cto-studio:ship-a-feature <issue>` · `/cto-studio:add-data-source` · `/cto-studio:incident-triage` · `/cto-studio:weekly-founder-update` · `/cto-studio:release-checklist`
+`/cto-studio:ship-a-feature <issue>` · `/cto-studio:add-data-source` · `/cto-studio:incident-triage` · `/cto-studio:weekly-founder-update` · `/cto-studio:release-checklist` · `/cto-studio:make-blind-pack`
 
 ## Where things are
 - Agent ledger: `studio/ledger.jsonl` · Human time log: `studio/time/` · Incidents: `incidents/`
