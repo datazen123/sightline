@@ -120,23 +120,55 @@ def extract_control_totals(text: str) -> dict[str, Any]:
     m = re.search(r"invoice\s*(?:no\.?|number|#)\s*[:=,]?\s*([A-Z0-9][A-Z0-9-]{3,})", text, re.I)
     if m:
         out["invoice_id"] = m.group(1)
-    raw = _banner_date_text(text)
-    if raw:
-        try:
-            out["invoice_date"] = parse_date(raw).isoformat()
-        except ValueError:
-            pass
+    found, errs = _banner_dates(text)
+    if len(set(found)) == 1 and not errs:
+        out["invoice_date"] = found[0]
     return out
 
 
 _DATE_TOKEN = (r"\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{4}|\d{1,2}-[A-Za-z]{3}-\d{4}"
                r"|[A-Za-z]{3} \d{1,2}, \d{4}|\d{4}\b")
+# bounded on purpose: the text is untrusted, so no unbounded or overlapping quantifiers
+_DATE_LABEL = re.compile(r"invoice date[ \t]{0,20}[:=,]?[ \t]{0,20}([^\n]{0,80})", re.I)
 
 
-def _banner_date_text(text: str) -> str | None:
-    """The date-shaped token right after an 'Invoice Date' label, or None."""
-    m = re.search(r"invoice date\s*[:=,]?[ \t]*(" + _DATE_TOKEN + ")", text, re.I)
-    return m.group(1) if m else None
+def _banner_dates(text: str) -> tuple[list[str], list[str]]:
+    """ISO dates and error messages for every 'Invoice Date' label in the text.
+    Blank, '-' and 'n/a' after a label are quiet; anything else unreadable is an error."""
+    found: list[str] = []
+    errs: list[str] = []
+    for lab in _DATE_LABEL.finditer(text):
+        seg = lab.group(1)
+        tok = re.match(_DATE_TOKEN, seg)
+        try:
+            if tok:
+                found.append(parse_date(tok.group()).isoformat())
+                continue
+            word = re.split(r"[,|;]", seg)[0].strip()
+            if word.lower() not in ("", "-", "n/a"):
+                raise ValueError(f"unsupported format {word[:80]!r}")
+        except ValueError as e:
+            errs.append(str(e))
+    return found, errs
+
+
+def _invoice_date_errors(text: str, ct: dict[str, Any] | None) -> list[str]:
+    found, errs = _banner_dates(text)
+    out = [f"invoice date in the document cannot be read: {e}" for e in errs[:3]]
+    if len(set(found)) > 1:
+        out.append("invoice date appears more than once with different values")
+    proposed = (ct or {}).get("invoice_date")
+    if proposed and ct is not None:
+        try:
+            iso = parse_date(str(proposed)).isoformat()
+        except ValueError as e:
+            out.append(f"invoice date proposed by the mapper cannot be read: {e}")
+        else:
+            if (set(found) != {iso}) if found else (str(proposed) not in text):
+                out.append("invoice date proposed by the mapper disagrees with, or is absent from, the document")
+            else:
+                ct["invoice_date"] = iso
+    return out
 
 
 _SLASH = re.compile(r"(\d{1,2})/(\d{1,2})/(\d{4})")
@@ -162,17 +194,17 @@ def parse_date(raw: str, slash: str | None = None) -> date:
         a, b, y = int(m.group(1)), int(m.group(2)), int(m.group(3))
         order = slash or _slash_evidence(v)
         if order is None and not (a > 12 and b > 12 or 0 in (a, b)):
-            raise ValueError(f"ambiguous date {v!r}: could be MM/DD or DD/MM")
+            raise ValueError(f"ambiguous date {v[:80]!r}: could be MM/DD or DD/MM")
         try:
             return date(y, b, a) if order == "DMY" else date(y, a, b)
         except ValueError:
-            raise ValueError(f"not a valid date: {v!r}") from None
+            raise ValueError(f"not a valid date: {v[:80]!r}") from None
     for fmt in ("%Y-%m-%d", "%d-%b-%Y", "%b %d, %Y"):
         try:
             return datetime.strptime(v, fmt).date()
         except ValueError:
             pass
-    raise ValueError(f"not a date: {v!r}")
+    raise ValueError(f"not a date: {v[:80]!r}")
 
 
 MAPPING_SCHEMA = {
@@ -356,17 +388,7 @@ def validate(table: RawTable, schema: CanonicalSchema, mapping: Mapping) -> Vali
             orders[f.name] = seen.pop()
         elif any(_SLASH.fullmatch(v.strip()) for v in vals):
             errors.append(f"field '{f.name}': slash dates are ambiguous (cannot tell MM/DD from DD/MM)")
-    stated = _banner_date_text(table.context_text)
-    if not (mapping.control_totals or {}).get("invoice_date"):
-        lab = re.search(r"invoice date\s*[:=,]?[ \t]*([^\n]*)", table.context_text, re.I)
-        word = re.split(r"[,|;]", lab.group(1))[0].strip() if lab else ""
-        try:
-            if stated:
-                parse_date(stated)
-            elif word.lower() not in ("", "-", "n/a"):
-                raise ValueError(f"unsupported format {word!r}")
-        except ValueError as e:
-            errors.append(f"invoice date in the document cannot be read: {e}")
+    errors.extend(_invoice_date_errors(table.context_text, mapping.control_totals))
     if errors:
         return ValidationResult(False, errors, [])
     rows: list[dict[str, Any]] = []

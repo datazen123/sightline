@@ -171,6 +171,71 @@ def test_validate_quiet_on_blank_or_na_banner_date(banner):
     assert res.ok, res.errors
 
 
+# --- security hardening ---------------------------------------------------
+def test_banner_regexes_do_not_blow_up_on_huge_whitespace():
+    import time
+    text = "Invoice Date" + " " * 50_000 + "x\n" + "Invoice Date:" + "\t " * 25_000
+    t0 = time.perf_counter()
+    m.extract_control_totals(text)
+    m.validate(table(["2024-03-05"], banner=text), SCHEMA,
+               m.Mapping(COLS, {}, m.extract_control_totals(text), "test"))
+    assert time.perf_counter() - t0 < 1.0
+
+
+def llm_run(banner, llm_date):
+    t = table(["2024-03-05"], banner=banner)
+    ct = m.extract_control_totals(t.context_text)
+    ct["invoice_date"] = llm_date
+    res = m.validate(t, SCHEMA, m.Mapping(COLS, {}, ct, "llm:x"))
+    return res, ct
+
+
+def test_llm_invoice_date_unparseable_is_error():
+    res, _ = llm_run("", "last tuesday")
+    assert not res.ok and any("invoice date" in e.lower() for e in res.errors)
+
+
+def test_llm_invoice_date_disagreeing_with_banner_is_error():
+    res, _ = llm_run("Invoice Date: 2024-03-05", "2024-03-06")
+    assert not res.ok and any("invoice date" in e.lower() and "disagree" in e for e in res.errors)
+
+
+def test_llm_invoice_date_matching_banner_is_ok_and_normalised():
+    res, ct = llm_run("Invoice Date: 03/25/2024", "Mar 25, 2024")
+    assert res.ok, res.errors
+    assert ct["invoice_date"] == "2024-03-25"
+
+
+def test_llm_invoice_date_without_banner_must_appear_in_text():
+    res, _ = llm_run("", "2024-03-05")
+    assert not res.ok and any("invoice date" in e.lower() for e in res.errors)
+    res, _ = llm_run("Dated 2024-03-05", "2024-03-05")
+    assert res.ok, res.errors
+
+
+def test_multiple_invoice_date_labels_disagreeing_is_error():
+    res = run(table(["2024-03-05"], banner="Invoice Date: 2024-03-05\nInvoice Date: 2024-03-06"))
+    assert not res.ok and any("invoice date" in e.lower() for e in res.errors)
+
+
+def test_multiple_invoice_date_labels_one_unreadable_is_error():
+    res = run(table(["2024-03-05"], banner="Invoice Date: 2024-03-05\nInvoice Date: 2024"))
+    assert not res.ok and any("invoice date" in e.lower() for e in res.errors)
+
+
+def test_multiple_invoice_date_labels_agreeing_is_ok():
+    res = run(table(["2024-03-05"], banner="Invoice Date: 2024-03-05\nInvoice Date: Mar 5, 2024"))
+    assert res.ok, res.errors
+
+
+def test_date_errors_truncate_untrusted_text():
+    res = run(table(["2024-03-05"], banner="Invoice Date: " + "x" * 500))
+    assert not res.ok and all("x" * 81 not in e for e in res.errors)
+    with pytest.raises(ValueError) as ei:
+        m.parse_date("y" * 500)
+    assert "y" * 81 not in str(ei.value)
+
+
 def test_required_field_with_default_and_blank_cell_is_empty_error():
     spec = m.FieldSpec("x", "decimal", required=True, default=D(0))
     with pytest.raises(ValueError, match="empty"):
