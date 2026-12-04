@@ -38,7 +38,7 @@ INVOICE_SCHEMA = CanonicalSchema(
         FieldSpec("origin_zip", "str", required=False, default="", synonyms=["orig zip", "originpostal", "from"]),
         FieldSpec("dest_zip", "str", synonyms=["dest zip", "destinationpostal", "dest", "to", "ship to zip"]),
         FieldSpec("address_type", "enum", enum=["RES", "COM"],
-                  enum_synonyms={"RES": ["R", "Residential", "Y", "Yes"], "COM": ["C", "Commercial", "N", "No"]},
+                  enum_synonyms={"RES": ["R", "Residential"], "COM": ["C", "Commercial"]},
                   synonyms=["res/com", "deliverytype", "type", "delivery type"]),
         FieldSpec("length", "decimal", synonyms=["l (in)", "l", "length in"]),
         FieldSpec("width", "decimal", synonyms=["w (in)", "w", "width in"]),

@@ -90,7 +90,10 @@ _VOCAB = {
     "resid": "residential",
 }
 _UNIT_EVIDENCE = {"lb": "weight", "lbs": "weight", "kg": "weight", "in": "dimensions"}
-_STOPWORDS = {"to", "from", "of", "the", "a", "an", "and", "for", "in", "is", "code"}
+_STOPWORDS = {"to", "from", "of", "the", "a", "an", "and", "for", "in", "is"}
+_NON_INCH_UNITS = {"cm", "mm", "m", "ft", "feet", "meters", "metres", "centimeters", "millimeters"}
+_YES = {"y", "yes"}
+_NO = {"n", "no"}
 _GENERIC = {"charge", "weight"}  # shared by many fields, so alone they never decide
 _WEAK = {"number", "date"}  # same: never the only overlap ("#", "No", "Number" are row indexes)
 _DIM_FIELDS = {"length", "width", "height"}  # a "(in)" unit on their header is explained by the field
@@ -104,7 +107,23 @@ def tokenize_header(h: str) -> tuple[list[str], list[str]]:
     bare = re.sub(r"\([^)]*\)|\[[^\]]*\]", " ", h)
     bare = re.sub(r"\b[LWH]\s?[xX×]\s?[LWH]\s?[xX×]\s?[LWH]\b", " dims ", bare, flags=re.I)  # "LxWxH"
     words = re.findall(r"#|[A-Z]?[a-z]+|[A-Z]+(?![a-z])|[0-9]+", bare)
-    return [_VOCAB.get(w.lower(), w.lower()) for w in words], units
+    low = [w.lower() for w in words]
+    out: list[str] = []
+    for i, w in enumerate(low):
+        if w == "code" and out and low[i - 1] in ("postal", "post", "zip") and out[-1] == "zip":
+            continue  # "postal code", "post code", "zip code" are one idea: zip
+        out.append(_VOCAB.get(w, w))
+    return out, units
+
+
+def _bad_dim_unit(h: str) -> bool:
+    """A dimension header that declares a non-inch unit; the rules are in inches, so never map it."""
+    return bool(set(tokenize_header(h)[1]) & _NON_INCH_UNITS)
+
+
+def _yes_no_flag(col: str, f: FieldSpec) -> bool:
+    """Y/N/Yes/No values are an address-type flag only under a header that says residential."""
+    return f.type == "enum" and "residential" in _header_tokens(col)
 
 
 def _header_tokens(h: str) -> set[str]:
@@ -120,6 +139,8 @@ def _col_values(table: RawTable, col: str) -> list[str]:
 def _values_fit(table: RawTable, col: str, f: FieldSpec) -> bool:
     vals = _col_values(table, col)
     ok_enum = {_norm(x) for c, s in f.enum_synonyms.items() for x in (c, *s)} | {_norm(x) for x in f.enum}
+    if _yes_no_flag(col, f) and len(f.enum) == 2:
+        ok_enum |= _YES | _NO
     if f.name.endswith("_zip") and not all(re.fullmatch(r"\d{5}(-\d{4})?", v.strip()) for v in vals):
         return False  # str values would confirm anything; a zip column must hold zips
     try:
@@ -152,7 +173,8 @@ def _token_pass(table: RawTable, schema: CanonicalSchema, columns: dict[str, str
     fields = [f for f in schema.fields if not columns[f.name]]
     heads = [h for h in table.header if h not in used]
     # one combined dimensions column feeds length, width and height together
-    dims = [h for h in heads if _header_tokens(h) == {"dimensions"} and (v := _col_values(table, h))
+    dims = [h for h in heads if _header_tokens(h) == {"dimensions"} and not _bad_dim_unit(h)
+            and (v := _col_values(table, h))
             and all(_dims_ok(x) for x in v)]
     if len(dims) == 1 and _DIM_FIELDS <= {f.name for f in fields}:
         columns.update({n: dims[0] for n in _DIM_FIELDS})
@@ -168,6 +190,8 @@ def _token_pass(table: RawTable, schema: CanonicalSchema, columns: dict[str, str
     # not ship_date and "Length Charge" is not length.
     # A bare weight header is evidence for actual weight; a column whose values do not fit scores 0.
     def sc(f: FieldSpec, h: str) -> int:
+        if f.name in _DIM_FIELDS and _bad_dim_unit(h):
+            return 0
         ht = _header_tokens(h)
         o = ftok[f.name] & ht
         blocked = _GENERIC | _WEAK | (set() if net_ok and "freight" in ftok[f.name] else {"net"})
@@ -209,10 +233,15 @@ def propose_heuristic(table: RawTable, schema: CanonicalSchema) -> Mapping:
             continue
         idx = table.header.index(columns[f.name])
         vm = {}
+        res = next((c for c in f.enum if _norm(c).startswith("res")), None)
+        other = [c for c in f.enum if c != res]
+        flag = _yes_no_flag(columns[f.name], f) and res and len(other) == 1
         for raw in {r.values[idx] for r in table.rows if idx < len(r.values)}:
             for canon, syns in f.enum_synonyms.items():
                 if _norm(raw) in {_norm(canon), *(_norm(s) for s in syns)}:
                     vm[raw] = canon
+            if flag and _norm(raw) in _YES | _NO:
+                vm[raw] = res if _norm(raw) in _YES else other[0]
         value_maps[f.name] = vm
     return Mapping(columns, value_maps, extract_control_totals(table.context_text), "heuristic")
 
