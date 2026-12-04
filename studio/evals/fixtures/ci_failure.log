@@ -1,0 +1,23 @@
+2026-12-01T02:14:07.112Z ##[group]Run uv run pytest -q
+2026-12-01T02:14:07.113Z uv run pytest -q
+2026-12-01T02:14:07.120Z shell: /usr/bin/bash -e {0}
+2026-12-01T02:14:07.121Z env:
+2026-12-01T02:14:07.121Z   LLM_PROVIDER: fake
+2026-12-01T02:14:07.121Z ##[endgroup]
+2026-12-01T02:14:09.871Z ........F.....                                                   [100%]
+2026-12-01T02:14:09.872Z =================================== FAILURES ===================================
+2026-12-01T02:14:09.872Z ______________ test_every_query_transpiles_to_bigquery[spend_by_week] ______________
+2026-12-01T02:14:09.873Z
+2026-12-01T02:14:09.873Z name = 'spend_by_week'
+2026-12-01T02:14:09.873Z
+2026-12-01T02:14:09.873Z     @pytest.mark.parametrize("name", sorted(queries.QUERIES))
+2026-12-01T02:14:09.873Z     def test_every_query_transpiles_to_bigquery(name):
+2026-12-01T02:14:09.873Z         bq = queries.to_bigquery(queries.get(name))
+2026-12-01T02:14:09.874Z >       assert "shipments" in bq
+2026-12-01T02:14:09.874Z E       AssertionError: assert 'shipments' in 'SELECT\n  DATE_TRUNC(ship_date, WEEK) AS week,\n  COUNT(*) AS n\nFROM shipmnets\nWHERE\n  tenant_id = @tenant_id\nGROUP BY\n  week'
+2026-12-01T02:14:09.875Z
+2026-12-01T02:14:09.875Z tests/test_core.py:12: AssertionError
+2026-12-01T02:14:09.876Z =========================== short test summary info ============================
+2026-12-01T02:14:09.876Z FAILED tests/test_core.py::test_every_query_transpiles_to_bigquery[spend_by_week] - AssertionError
+2026-12-01T02:14:09.877Z 1 failed, 13 passed in 2.41s
+2026-12-01T02:14:09.890Z ##[error]Process completed with exit code 1.

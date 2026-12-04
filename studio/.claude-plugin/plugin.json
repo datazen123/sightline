@@ -1,0 +1,6 @@
+{
+  "name": "cto-studio",
+  "version": "0.1.0",
+  "description": "Agent workflow for a part-time CTO: plan, tests first, small PRs, read-only reviewers, guardrail hooks and an action ledger.",
+  "author": { "name": "CTO Studio" }
+}

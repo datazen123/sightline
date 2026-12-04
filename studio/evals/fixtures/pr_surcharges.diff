@@ -1,0 +1,56 @@
+diff --git a/sandbox-app/app/queries.py b/sandbox-app/app/queries.py
+--- a/sandbox-app/app/queries.py
++++ b/sandbox-app/app/queries.py
+@@ -30,6 +30,21 @@ QUERIES: dict[str, str] = {
+         GROUP BY month
+         ORDER BY month
+     """,
++    "surcharges_by_carrier": """
++        SELECT carrier,
++               SUM(base_charge) AS base,
++               SUM(fuel_surcharge) AS fuel,
++               SUM(residential_surcharge) AS residential,
++               SUM(das_surcharge) AS das,
++               SUM(total_charge) AS total,
++               ROUND(100 * SUM(fuel_surcharge + residential_surcharge + das_surcharge)
++                     / SUM(base_charge), 1) AS surcharge_share_pct
++        FROM shipments
++        WHERE tenant_id = $tenant_id
++          AND ship_date BETWEEN $start_date AND $end_date
++        GROUP BY carrier
++        ORDER BY total DESC
++    """,
+ }
+diff --git a/sandbox-app/app/main.py b/sandbox-app/app/main.py
+--- a/sandbox-app/app/main.py
++++ b/sandbox-app/app/main.py
+@@ -55,6 +55,17 @@ def spend_by_month(tenant: str = Depends(current_tenant)) -> list[dict]:
+     return _rows(queries.get("spend_by_month"), {"tenant_id": tenant})
+ 
+ 
++@app.get("/spend/surcharges")
++def spend_surcharges(
++    start_date: date = date(2026, 1, 1),
++    end_date: date = date(2026, 12, 31),
++    tenant: str = Depends(current_tenant),
++) -> list[dict]:
++    """Per-carrier fee breakdown; surcharge_share_pct = fees as a % of the carrier's total bill."""
++    return _rows(queries.get("surcharges_by_carrier"),
++                 {"tenant_id": tenant, "start_date": start_date, "end_date": end_date})
++
++
+ @app.get("/shipments")
+diff --git a/sandbox-app/tests/test_surcharges.py b/sandbox-app/tests/test_surcharges.py
+new file mode 100644
+--- /dev/null
++++ b/sandbox-app/tests/test_surcharges.py
+@@ -0,0 +1,9 @@
++from tests.conftest import A
++
++
++def test_surcharge_parts_sum_to_total(client):
++    rows = client.get("/spend/surcharges", headers=A).json()
++    for r in rows:
++        parts = r["base"] + r["fuel"] + r["residential"] + r["das"]
++        assert abs(parts - r["total"]) < 0.01
++        assert 0 <= r["surcharge_share_pct"] <= 100
