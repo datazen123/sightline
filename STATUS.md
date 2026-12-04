@@ -9,6 +9,7 @@ _Last updated: 2026-12-04 by the orchestrating agent_
 | Blocked | Real-model evals | no LLM (large language model) key in this environment; all scores are offline (mock provider) |
 | **Needs a human** | Merge decisions; make repo private | say "merge PR N" |
 | CI on main | 🟢 | 121 tests, eval 10/10 parcel, 4/4 CRE (commercial real estate) |
+| Blocked | #11 messy carrier exports | planner sized it L (~430 lines, over the 300 limit); needs a human to approve a split: A dates + banner date, B CSV reader, C XLSX header + footer total, D dims + blank-as-zero |
 | Open security issues | 1 | no prompt-injection handling found in ingest (to fix in round 1) |
 
 ## Baseline (2026-12-04, offline)
