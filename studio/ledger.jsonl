@@ -349,3 +349,96 @@
 {"ts": "2026-12-04T14:27:51Z", "session": "6b429b3b-cca", "event": "PostToolUse", "agent": "main", "tool": "Bash", "target": "git add STATUS.md studio/ledger.jsonl studio/time/data"}
 {"ts": "2026-12-04T14:27:53Z", "session": "6b429b3b-cca", "event": "PostToolUse", "agent": "main", "tool": "Bash", "target": "git commit -m \"docs: #11 slice B status and studio records\" -m \"Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com"}
 {"ts": "2026-12-04T14:27:57Z", "session": "6b429b3b-cca", "event": "Stop", "agent": "main", "tool": "", "target": ""}
+{"ts": "2026-12-04T14:28:37Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "main", "tool": "Skill", "target": "cto-studio:ship-a-feature", "ok": true}
+{"ts": "2026-12-04T14:28:39Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "main", "tool": "Bash", "target": "git log --oneline -6"}
+{"ts": "2026-12-04T14:28:40Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "main", "tool": "Grep", "target": "header|xlsx|openpyxl"}
+{"ts": "2026-12-04T14:28:40Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "main", "tool": "Bash", "target": "cat STATUS.md"}
+{"ts": "2026-12-04T14:28:41Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "main", "tool": "Read", "target": "/home/user/sightline/sightline/ingest/tables.py"}
+{"ts": "2026-12-04T14:28:41Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "main", "tool": "Bash", "target": "cat .studio-pr/issue-11-B.md"}
+{"ts": "2026-12-04T14:28:43Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "main", "tool": "Grep", "target": "total|control"}
+{"ts": "2026-12-04T14:28:43Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "main", "tool": "Bash", "target": "cat studio/time/studio_time.py --help"}
+{"ts": "2026-12-04T14:28:51Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "cto-studio:test-writer", "tool": "Read", "target": "/home/user/sightline/sightline/ingest/tables.py"}
+{"ts": "2026-12-04T14:28:52Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "cto-studio:test-writer", "tool": "Read", "target": "/home/user/sightline/tests/test_csv_reader.py"}
+{"ts": "2026-12-04T14:28:52Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "cto-studio:test-writer", "tool": "Grep", "target": "def extract_control_totals"}
+{"ts": "2026-12-04T14:29:02Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "cto-studio:test-writer", "tool": "Write", "target": "/home/user/sightline/tests/test_xlsx_reader.py"}
+{"ts": "2026-12-04T14:29:37Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "cto-studio:test-writer", "tool": "Bash", "target": "uv run pytest tests/test_xlsx_reader.py -q 2>&1 | grep -E \"^(FAILED|E  |[0-9]+ )|passed|failed\" | head -40"}
+{"ts": "2026-12-04T14:29:44Z", "session": "2a66d464-960", "event": "SubagentStop", "agent": "cto-studio:test-writer", "tool": "", "target": ""}
+{"ts": "2026-12-04T14:29:44Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "main", "tool": "Agent", "target": "cto-studio:test-writer"}
+{"ts": "2026-12-04T14:29:46Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "main", "tool": "Bash", "target": "python3 studio/time/studio_time.py agent --issue 11 --agent test-writer --model sonnet --tokens 20998 --seconds 54"}
+{"ts": "2026-12-04T14:29:46Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "main", "tool": "Bash", "target": "git add tests/test_xlsx_reader.py"}
+{"ts": "2026-12-04T14:29:48Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "main", "tool": "Bash", "target": "git commit -m \"test: #11 slice C failing XLSX reader tests\n\nCo-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>\nCl"}
+{"ts": "2026-12-04T14:29:53Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "cto-studio:implementer", "tool": "Read", "target": "/home/user/sightline/tests/test_xlsx_reader.py"}
+{"ts": "2026-12-04T14:29:53Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "cto-studio:implementer", "tool": "Read", "target": "/home/user/sightline/sightline/ingest/tables.py"}
+{"ts": "2026-12-04T14:29:54Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "cto-studio:implementer", "tool": "Bash", "target": "git branch --show-current && uv run pytest -q tests/test_xlsx_reader.py 2>&1 | tail -30"}
+{"ts": "2026-12-04T14:29:56Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "cto-studio:implementer", "tool": "Grep", "target": "def extract_control_totals"}
+{"ts": "2026-12-04T14:30:41Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "cto-studio:implementer", "tool": "Bash", "target": "python3 - <<'EOF'\np='sightline/ingest/tables.py'\ns=open(p).read()\na=s.index(\"    grid = sheets[data_name]\\n    header_id"}
+{"ts": "2026-12-04T14:31:24Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "cto-studio:implementer", "tool": "Bash", "target": "python3 - <<'EOF'\np='sightline/ingest/tables.py'\ns=open(p).read()\na=s.index(\"    footer: list[str] = []\")\nb=s.index(\"   "}
+{"ts": "2026-12-04T14:31:29Z", "session": "2a66d464-960", "event": "SubagentStop", "agent": "cto-studio:implementer", "tool": "", "target": ""}
+{"ts": "2026-12-04T14:31:29Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "main", "tool": "Agent", "target": "cto-studio:implementer"}
+{"ts": "2026-12-04T14:31:31Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "main", "tool": "Bash", "target": "python3 studio/time/studio_time.py agent --issue 11 --agent implementer --model sonnet --tokens 18109 --seconds 98"}
+{"ts": "2026-12-04T14:31:31Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "main", "tool": "Bash", "target": "git add sightline/ingest/tables.py"}
+{"ts": "2026-12-04T14:31:33Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "main", "tool": "Bash", "target": "git commit -m \"feat: #11 slice C XLSX header finder and footer control total\n\nCo-Authored-By: Claude Sonnet 5.5 <noreply"}
+{"ts": "2026-12-04T14:31:36Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "cto-studio:code-reviewer", "tool": "Bash", "target": "git diff claude/beautiful-gates-42syje-11b...HEAD --stat && git diff claude/beautiful-gates-42syje-11b...HEAD"}
+{"ts": "2026-12-04T14:31:43Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "cto-studio:code-reviewer", "tool": "Bash", "target": "grep -n \"def find_header_row\\|def _clean\\|def extract_control_totals\" -A25 sightline/ingest/*.py | head -150; sed -n 120"}
+{"ts": "2026-12-04T14:32:06Z", "session": "2a66d464-960", "event": "SubagentStop", "agent": "cto-studio:code-reviewer", "tool": "", "target": ""}
+{"ts": "2026-12-04T14:32:06Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "main", "tool": "Agent", "target": "cto-studio:code-reviewer"}
+{"ts": "2026-12-04T14:32:09Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "main", "tool": "Bash", "target": "python3 studio/time/studio_time.py agent --issue 11 --agent code-reviewer --model sonnet --tokens 19490 --seconds 32"}
+{"ts": "2026-12-04T14:32:14Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "cto-studio:implementer", "tool": "Grep", "target": "def read_xlsx|total|Total"}
+{"ts": "2026-12-04T14:32:14Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "cto-studio:implementer", "tool": "Read", "target": "/home/user/sightline/tests/test_xlsx_reader.py"}
+{"ts": "2026-12-04T14:32:15Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "cto-studio:implementer", "tool": "Read", "target": "/home/user/sightline/sightline/ingest/tables.py"}
+{"ts": "2026-12-04T14:32:30Z", "session": "2a66d464-960", "event": "SubagentStop", "agent": "cto-studio:implementer", "tool": "", "target": ""}
+{"ts": "2026-12-04T14:32:30Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "main", "tool": "Agent", "target": "cto-studio:implementer"}
+{"ts": "2026-12-04T14:32:33Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "main", "tool": "SendMessage", "target": "", "ok": true}
+{"ts": "2026-12-04T14:32:34Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "main", "tool": "Bash", "target": "git status --short"}
+{"ts": "2026-12-04T14:32:35Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "main", "tool": "ReadNotifications", "target": ""}
+{"ts": "2026-12-04T14:32:37Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "main", "tool": "ScheduleWakeup", "target": ""}
+{"ts": "2026-12-04T14:32:37Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "cto-studio:implementer", "tool": "Edit", "target": "/home/user/sightline/tests/test_xlsx_reader.py"}
+{"ts": "2026-12-04T14:32:39Z", "session": "2a66d464-960", "event": "Stop", "agent": "main", "tool": "", "target": ""}
+{"ts": "2026-12-04T14:33:19Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "cto-studio:implementer", "tool": "Edit", "target": "/home/user/sightline/sightline/ingest/tables.py"}
+{"ts": "2026-12-04T14:33:20Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "cto-studio:implementer", "tool": "Edit", "target": "/home/user/sightline/sightline/ingest/tables.py"}
+{"ts": "2026-12-04T14:33:20Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "cto-studio:implementer", "tool": "Grep", "target": "^(import|from) "}
+{"ts": "2026-12-04T14:33:22Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "cto-studio:implementer", "tool": "Edit", "target": "/home/user/sightline/sightline/ingest/tables.py"}
+{"ts": "2026-12-04T14:33:59Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "cto-studio:implementer", "tool": "Bash", "target": "uv run pytest tests/test_xlsx_reader.py -q"}
+{"ts": "2026-12-04T14:34:37Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "cto-studio:implementer", "tool": "Bash", "target": "uv run pytest -q"}
+{"ts": "2026-12-04T14:34:37Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "cto-studio:implementer", "tool": "Bash", "target": "uv run ruff check ."}
+{"ts": "2026-12-04T14:34:40Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "cto-studio:implementer", "tool": "Bash", "target": "uv run python eval/run_eval.py --min-recall 1.0"}
+{"ts": "2026-12-04T14:34:45Z", "session": "2a66d464-960", "event": "SubagentStop", "agent": "cto-studio:implementer", "tool": "", "target": ""}
+{"ts": "2026-12-04T14:34:46Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "main", "tool": "Bash", "target": "python3 studio/time/studio_time.py agent --issue 11 --agent implementer --model sonnet --tokens 23560 --seconds 132 --re"}
+{"ts": "2026-12-04T14:34:46Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "main", "tool": "Bash", "target": "git add sightline/ingest/tables.py tests/test_xlsx_reader.py"}
+{"ts": "2026-12-04T14:34:48Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "main", "tool": "Bash", "target": "git commit -m \"fix: #11 slice C review round 1 (footer needs exact total label, trailing position, numeric amount)\n\nCo-A"}
+{"ts": "2026-12-04T14:34:52Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "cto-studio:code-reviewer", "tool": "Bash", "target": "git diff claude/beautiful-gates-42syje-11b...HEAD --stat && git diff claude/beautiful-gates-42syje-11b...HEAD"}
+{"ts": "2026-12-04T14:34:54Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "cto-studio:code-reviewer", "tool": "Bash", "target": "uv run pytest tests/test_xlsx_reader.py -q"}
+{"ts": "2026-12-04T14:34:54Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "cto-studio:code-reviewer", "tool": "Bash", "target": "git show HEAD:sightline/ingest/tables.py"}
+{"ts": "2026-12-04T14:35:12Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "cto-studio:code-reviewer", "tool": "Bash", "target": "grep -n \"def extract_control_totals\" -A 25 sightline/ingest/mapping.py"}
+{"ts": "2026-12-04T14:35:28Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "cto-studio:code-reviewer", "tool": "Bash", "target": "grep -n \"_MONEY\" sightline/ingest/mapping.py | head -5"}
+{"ts": "2026-12-04T14:35:42Z", "session": "2a66d464-960", "event": "SubagentStop", "agent": "cto-studio:code-reviewer", "tool": "", "target": ""}
+{"ts": "2026-12-04T14:35:43Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "main", "tool": "Agent", "target": "cto-studio:code-reviewer"}
+{"ts": "2026-12-04T14:35:44Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "main", "tool": "Bash", "target": "python3 studio/time/studio_time.py agent --issue 11 --agent code-reviewer --model sonnet --tokens 26182 --seconds 52 --r"}
+{"ts": "2026-12-04T14:35:49Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "cto-studio:security-reviewer", "tool": "Read", "target": "/home/user/sightline/sightline/ingest/tables.py"}
+{"ts": "2026-12-04T14:35:49Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "cto-studio:security-reviewer", "tool": "Grep", "target": "read_xlsx|context_text|openpyxl|footer|header_finder|find_header"}
+{"ts": "2026-12-04T14:35:55Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "cto-studio:security-reviewer", "tool": "Read", "target": "/home/user/sightline/sightline/ingest/mapping.py"}
+{"ts": "2026-12-04T14:35:56Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "cto-studio:security-reviewer", "tool": "Grep", "target": "read_any|UploadFile|filename|\\.csv|csv\\.writer|to_csv|export|send_file|FileResponse|\\.write\\("}
+{"ts": "2026-12-04T14:35:56Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "cto-studio:security-reviewer", "tool": "Grep", "target": "read_any|UploadFile|filename|csv\\.writer|export|FileResponse"}
+{"ts": "2026-12-04T14:36:00Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "cto-studio:security-reviewer", "tool": "Read", "target": "/home/user/sightline/sightline/ingest/mapping.py"}
+{"ts": "2026-12-04T14:36:00Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "cto-studio:security-reviewer", "tool": "Read", "target": "/home/user/sightline/server/ingest.py"}
+{"ts": "2026-12-04T14:36:05Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "cto-studio:security-reviewer", "tool": "Grep", "target": "(?i)ignore (all |the )?(previous|above)|disregard|you are now|mark (it |this |them )?as|send (it|this|the|an|a) |system "}
+{"ts": "2026-12-04T14:36:05Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "cto-studio:security-reviewer", "tool": "Grep", "target": "defusedxml|et_xmlfile|lxml"}
+{"ts": "2026-12-04T14:36:06Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "cto-studio:security-reviewer", "tool": "Grep", "target": "source_file|execute\\(f|f\"[^\"]*\\{"}
+{"ts": "2026-12-04T14:36:09Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "cto-studio:security-reviewer", "tool": "Grep", "target": "(?i)ignore (all |the )?(previous|above)|disregard|you are now|mark (it |this |them )?as|send (it|this|the|an|a) "}
+{"ts": "2026-12-04T14:36:10Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "cto-studio:security-reviewer", "tool": "Glob", "target": "**/*.{xlsx,xlsm,csv,pdf}"}
+{"ts": "2026-12-04T14:36:12Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "cto-studio:security-reviewer", "tool": "Grep", "target": "(?i)ignore|instruction|assistant|approve|send|mark|=HYPERLINK|^[=+@-]"}
+{"ts": "2026-12-04T14:36:12Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "cto-studio:security-reviewer", "tool": "Read", "target": "/home/user/sightline/tests/test_xlsx_reader.py"}
+{"ts": "2026-12-04T14:36:23Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "cto-studio:security-reviewer", "tool": "Grep", "target": "csv|DictWriter|writer"}
+{"ts": "2026-12-04T14:36:24Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "cto-studio:security-reviewer", "tool": "Grep", "target": "def claims_csv"}
+{"ts": "2026-12-04T14:36:26Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "cto-studio:security-reviewer", "tool": "Grep", "target": "def claims_csv"}
+{"ts": "2026-12-04T14:36:37Z", "session": "2a66d464-960", "event": "SubagentStop", "agent": "cto-studio:security-reviewer", "tool": "", "target": ""}
+{"ts": "2026-12-04T14:36:37Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "main", "tool": "Agent", "target": "cto-studio:security-reviewer"}
+{"ts": "2026-12-04T14:36:40Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "main", "tool": "Bash", "target": "python3 studio/time/studio_time.py agent --issue 11 --agent security-reviewer --model sonnet --tokens 43999 --seconds 51"}
+{"ts": "2026-12-04T14:36:40Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "main", "tool": "Bash", "target": "grep -n \"slice B\" STATUS.md"}
+{"ts": "2026-12-04T14:36:42Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "main", "tool": "Edit", "target": "/home/user/sightline/STATUS.md"}
+{"ts": "2026-12-04T14:36:42Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "main", "tool": "Bash", "target": "mkdir -p .studio-pr"}
+{"ts": "2026-12-04T14:36:52Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "main", "tool": "Write", "target": "/home/user/sightline/.studio-pr/issue-11-C.md"}
+{"ts": "2026-12-04T14:36:52Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "main", "tool": "Bash", "target": "git add STATUS.md studio/ledger.jsonl studio/time/data"}
+{"ts": "2026-12-04T14:36:54Z", "session": "2a66d464-960", "event": "PostToolUse", "agent": "main", "tool": "Bash", "target": "git commit -m \"docs: #11 slice C status and studio records\n\nCo-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>\nCl"}
+{"ts": "2026-12-04T14:36:57Z", "session": "2a66d464-960", "event": "Stop", "agent": "main", "tool": "", "target": ""}
+{"ts": "2026-12-04T14:37:00Z", "session": "2a66d464-960", "event": "Stop", "agent": "main", "tool": "", "target": ""}

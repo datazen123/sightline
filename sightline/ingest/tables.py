@@ -10,6 +10,7 @@ import csv
 import io
 import re
 from dataclasses import dataclass, field
+from decimal import Decimal
 from itertools import islice
 from pathlib import Path
 
@@ -133,6 +134,9 @@ def read_csv(path: Path) -> RawTable:
     return RawTable(path.name, header, rows, "\n".join(context))
 
 
+_TOTAL_RE = re.compile(r"(grand\s+)?total:?", re.I)
+
+
 def read_xlsx(path: Path) -> RawTable:
     from openpyxl import load_workbook
 
@@ -148,13 +152,39 @@ def read_xlsx(path: Path) -> RawTable:
             if cells:
                 context_parts.append(f"[{name}] " + ": ".join(cells))
     grid = sheets[data_name]
-    header_idx = next(i for i, r in enumerate(grid) if sum(1 for c in r if _clean(c)) >= 3)
+    header_idx = find_header_row([[_clean(c) for c in r] for r in grid])
+    if header_idx is None:
+        raise ValueError(f"{path.name!r}: no header row found on sheet {data_name!r}")
+    for r in grid[:header_idx]:
+        cells = [_clean(c) for c in r if _clean(c)]
+        if cells:
+            context_parts.append(": ".join(cells))
     header = [_clean(c) for c in grid[header_idx]]
-    rows = [
-        RawRow(f"{data_name}!R{i + 1}", [_clean(c) for c in r][: len(header)])
-        for i, r in enumerate(grid[header_idx + 1:], start=header_idx + 1)
+    body = [
+        (i, r) for i, r in enumerate(grid[header_idx + 1:], start=header_idx + 1)
         if any(_clean(c) for c in r)
     ]
+    footer: list[str] = []
+
+    def _numbers(r):
+        return [c for c in r if isinstance(c, (int, float, Decimal)) and not isinstance(c, bool)]
+
+    def _is_footer(k: int) -> bool:
+        cells = [_clean(c) for c in body[k][1] if _clean(c)]
+        return (
+            _TOTAL_RE.fullmatch(cells[0]) is not None
+            and bool(_numbers(body[k][1]))
+            and all(sum(1 for c in r if _clean(c)) == 1 for _, r in body[k + 1:])
+        )
+
+    tot = next((k for k in range(len(body) - 1, -1, -1) if _is_footer(k)), None)
+    if tot is not None:
+        amount = Decimal(str(_numbers(body[tot][1])[-1]))
+        footer = [f"Total: {amount:,.2f}"]
+        footer += [": ".join(_clean(c) for c in r if _clean(c)) for _, r in body[tot + 1:]]
+        body = body[:tot]
+    rows = [RawRow(f"{data_name}!R{i + 1}", [_clean(c) for c in r][: len(header)]) for i, r in body]
+    context_parts.extend(footer)
     return RawTable(path.name, header, rows, "\n".join(context_parts))
 
 
