@@ -104,6 +104,142 @@ def propose_heuristic(table: RawTable, schema: CanonicalSchema) -> Mapping:
     return Mapping(columns, value_maps, extract_control_totals(table.context_text), "heuristic")
 
 
+_DIRECTION = {"to": "to", "dest": "to", "destination": "to", "from": "from", "orig": "from", "origin": "from"}
+_MONEY_SHAPE = re.compile(r"\d\.\d{2}(?!\d)")
+
+
+def _tokens(s: str) -> list[str]:
+    return re.findall(r"[a-z0-9]+", s.lower())
+
+
+def _direction(words: list[str]) -> set[str]:
+    return {_DIRECTION[w] for w in words if w in _DIRECTION}
+
+
+def _abbreviates(header: str, spec: FieldSpec) -> bool:
+    """A header word (3+ letters) is an in-order shortening of a canonical field-name token."""
+    return any(len(h) >= 3 and h[0] == f[0] and len(h) <= len(f) and re.fullmatch(".*".join(h) + ".*", f)
+               for h in _tokens(header) for f in _tokens(spec.name))
+
+
+def _enum_map(spec: FieldSpec, values: list[str]) -> dict[str, str] | None:
+    """raw -> canonical for every distinct value, or None if any value fits no canonical one."""
+    canon = {**{c: [] for c in spec.enum}, **spec.enum_synonyms}
+    vm = {raw: c for raw in set(values) for c, syns in canon.items() if _norm(raw) in {_norm(c), *map(_norm, syns)}}
+    return vm if len(vm) == len(set(values)) else None
+
+
+def _decimals(values: list[str]) -> list[Decimal] | None:
+    try:
+        return [parse_money(v) for v in values]
+    except ValueError:
+        return None
+
+
+def _fits(spec: FieldSpec, header: str, values: list[str]) -> bool:
+    """Do the column's values look like this field? Header words only break ties (direction, abbreviation)."""
+    v = [x.strip() for x in values if x.strip()]
+    toks = set(_tokens(spec.name))
+    if not v:
+        return False
+    if spec.type == "date":
+        if not all(_abbreviates(header, FieldSpec(t, "str")) for t in toks):
+            return False
+        try:
+            return all(datetime.strptime(x, "%Y-%m-%d") for x in v)
+        except ValueError:
+            return False
+    if spec.type == "enum":
+        return _enum_map(spec, v) is not None
+    if "zip" in toks:
+        return all(re.fullmatch(r"\d{5}", x) for x in v) and _direction(_tokens(header)) == _direction(list(toks))
+    if "zone" in toks:
+        return _abbreviates(header, spec) and all(re.fullmatch(r"\d", x) and 2 <= int(x) <= 8 for x in v)
+    if "tracking" in toks:
+        return all(re.fullmatch(r"[A-Za-z0-9]{2,}", x) and re.search(r"\d", x)
+                   and (re.search(r"[A-Za-z]", x) or len(x) >= 10) for x in v)
+    # no content signal for this field: header abbreviation of the canonical token plus a parseable type
+    ok = {"decimal": lambda: _decimals(v) is not None, "int": lambda: all(x.isdigit() for x in v)}.get(spec.type, lambda: True)
+    return _abbreviates(header, spec) and ok()
+
+
+def propose_by_content(table: RawTable, schema: CanonicalSchema) -> Mapping:
+    """Offline proposer for unseen headers: run the heuristic, then fill still-unmapped required fields
+    from what the column values look like. Two equally good columns for a field means no guess;
+    ``validate`` stays the gate. Fee roles (fuel, residential, ...) need header-token evidence plus
+    parseable values; value shape alone never maps one."""
+    base = propose_heuristic(table, schema)
+    columns, value_maps = dict(base.columns), {k: dict(v) for k, v in base.value_maps.items()}
+    data: dict[str, list[str]] = {}
+    for i, h in enumerate(table.header):  # mappings are keyed by header name; first duplicate wins, as in header.index
+        data.setdefault(h, [r.values[i] if i < len(r.values) else "" for r in table.rows])
+    used = lambda: {c for c in columns.values() if c}  # noqa: E731
+    money = lambda h: (d := [x.strip() for x in data[h] if x.strip()]) and all(  # noqa: E731
+        _MONEY_SHAPE.search(x) for x in d) and _decimals(d) is not None
+    missing = [f for f in schema.fields if f.required and f.default is None and not columns.get(f.name)]
+    if len(table.rows) < 2:  # one row is too little evidence to infer a column's role from its values
+        missing = []
+    weights = {"actual": None, "billed": None}
+    for f in missing:
+        t = set(_tokens(f.name))
+        if "weight" in t and f.type == "decimal" and t & weights.keys():
+            weights[(t & weights.keys()).pop()] = f.name
+    for f in [*(f for f in missing if f.name != schema.total_field and f.name not in weights.values()),
+              *(f for f in missing if f.name == schema.total_field)]:
+        cands = [h for h in data if h not in used()]
+        if f.name == schema.total_field:
+            cands = [h for h in cands if money(h)]
+            charges = [h for g in schema.fields if g.type == "decimal" and g.name != f.name
+                       and (h := columns.get(g.name)) and money(h)]
+            if len(cands) > 1 and charges:
+                rows = list(zip(*(data[c] for c in charges), strict=True))
+                cands = [h for h in cands if sum(
+                    1 for x, r in zip(data[h], rows, strict=True)
+                    if (a := _decimals([x, *r])) and a[0] == sum(a[1:], Decimal(0))) >= 0.95 * len(rows)]
+        else:
+            cands = [h for h in cands if _fits(f, h, data[h])]
+            if len(cands) > 1:
+                cands = [h for h in cands if _abbreviates(h, f)]
+        if len(cands) == 1:
+            columns[f.name] = cands[0]
+            if f.type == "enum":
+                value_maps[f.name] = _enum_map(f, [x.strip() for x in data[cands[0]] if x.strip()]) or {}
+    # billed weight is never below actual weight: accept only a single column pair that satisfies it
+    act, bil = weights["actual"], weights["billed"]
+    if act or bil:
+        # weight evidence must be in the header (weight, wt, wgt, lb, lbs, kg); value shape alone is not enough
+        free = [h for h in data if h not in used() and any(
+            t in {"wt", "lb", "lbs", "kg"} or _abbreviates(t, FieldSpec("weight", "str")) for t in _tokens(h))]
+        pre_a, pre_b = columns.get("actual_weight"), columns.get("billed_weight")
+
+        def numeric(h):  # per-row Decimal (None for blank cells); None if no cell or any non-blank cell fails to parse
+            cells = [x.strip() for x in data[h]]
+            parsed = _decimals([x for x in cells if x])
+            if not parsed:
+                return None
+            it = iter(parsed)
+            return [next(it) if x else None for x in cells]
+
+        # a header-mapped weight column stays in play so any pair is checked against it
+        nums = {h: d for h in [*free, *(c for c in (pre_a, pre_b) if c in data)] if (d := numeric(h)) is not None}
+        # a column that is numeric-looking ("10 lb") or only partly parseable ("n/a") might be the real one: refuse to guess
+        part = lambda h: any(_decimals([x]) is not None for x in data[h] if x.strip())  # noqa: E731
+        unparsed = any(part(h) or (any(x.strip() for x in data[h])
+                                   and all(re.match(r"[\s$(+\-−]*\d", x) for x in data[h] if x.strip()))
+                       for h in free if h not in nums)
+        pairs = [] if unparsed else [
+            (x, y) for x in nums for y in nums if x != y and nums[x] != nums[y]
+            and all(b >= a for a, b in zip(nums[x], nums[y], strict=True) if a is not None and b is not None)
+            and (not pre_a or x == pre_a) and (not pre_b or y == pre_b)]
+        if len(pairs) == 1:
+            known = {f.name for f in schema.fields}
+            for name, col in (("actual_weight", pairs[0][0]), ("billed_weight", pairs[0][1])):
+                name = {"actual_weight": act, "billed_weight": bil}[name] or name
+                if name in known:
+                    columns[name] = columns.get(name) or col
+    return Mapping(columns, value_maps, base.control_totals, "content")
+
+
 _MONEY = r"\$?\s*([0-9][0-9,]*\.[0-9]{2})"
 
 
@@ -352,7 +488,8 @@ def log_rejection(table: RawTable, mapping: Mapping, errors: list[str], log_path
 def ingest_table(table: RawTable, schema: CanonicalSchema, rejections: list[dict]) -> tuple[list[dict], Mapping]:
     """Try the LLM proposer (if a provider is configured), then the heuristic
     proposer. Return trusted rows from the first mapping that validates."""
-    proposers = [propose_heuristic] if detect_provider() == "mock" else [propose_llm, propose_heuristic]
+    offline = [propose_heuristic, propose_by_content]
+    proposers = offline if detect_provider() == "mock" else [propose_llm, *offline]
     last: Mapping | None = None
     for proposer in proposers:
         try:
@@ -381,4 +518,4 @@ class MappingRejected(Exception):
 
 
 __all__ = ["FieldSpec", "CanonicalSchema", "Mapping", "validate", "ingest_table", "MappingRejected",
-           "propose_heuristic", "propose_llm", "extract_control_totals", "date"]
+           "propose_heuristic", "propose_by_content", "propose_llm", "extract_control_totals", "date"]
