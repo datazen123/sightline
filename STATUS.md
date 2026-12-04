@@ -12,6 +12,7 @@ _Last updated: 2026-12-04 by the orchestrating agent_
 | Blocked | #11 messy carrier exports | planner sized it L (~430 lines, over the 300 limit); needs a human to approve a split: A dates + banner date, B CSV reader, C XLSX header + footer total, D dims + blank-as-zero |
 | In progress | #11 slice A (dates + banner invoice date) | committed on `claude/beautiful-gates-42syje-11a`, PR body in `.studio-pr/issue-11-A.md`, not pushed; ~120 prod + 280 test lines (over 300 total); B, C, D still to do; needs a human to review and push |
 | In progress | #11 slice B (CSV reader: delimiter sniffing, blank rows, header finder, banner context) | committed on `claude/beautiful-gates-42syje-11b`, PR body in `.studio-pr/issue-11-B.md`, not pushed; security PASS; code review still REQUEST_CHANGES on one item (banner with 3+ text cells read as header); needs a human to review and push; C, D still to do |
+| Blocked | #11 slice C (XLSX header finder + footer TOTAL as control total) | committed on `claude/beautiful-gates-42syje-11c`, PR body in `.studio-pr/issue-11-C.md`, not pushed; code review REQUEST_CHANGES after 2 loops (4 major items open), security FAIL (2 medium); needs a human decision; D still to do |
 | Open security issues | 1 | no prompt-injection handling found in ingest (to fix in round 1) |
 
 ## Baseline (2026-12-04, offline)
