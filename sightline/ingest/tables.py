@@ -131,10 +131,92 @@ def read_csv(path: Path) -> RawTable:
             context.append(",".join(c for c in cells if c))
         else:
             rows.append(RawRow(f"row {start}", cells))
+    tot, footer = split_footer([r.values for r in rows])
+    if tot is not None:
+        rows = rows[:tot]
+        context.extend(footer)
     return RawTable(path.name, header, rows, "\n".join(context))
 
 
-_TOTAL_RE = re.compile(r"(grand\s+)?total:?", re.I)
+_LABELS = {
+    "grand total": "final", "invoice total": "final", "total due": "final",
+    "total": "plain",
+    "subtotal": "sub", "sub total": "sub", "sub-total": "sub",
+    "total shipments": "count", "total count": "count",
+}
+_PRIORITY = {"plain": 1, "final": 2}  # which money row is the control total; subtotals never are
+
+
+def _label_kind(label: str) -> str | None:
+    """final / plain / sub / count for a footer label, None for anything else (a service name, an id)."""
+    if len(label) > 40:
+        return None
+    return _LABELS.get(" ".join(label.lower().rstrip(": ").split()))
+
+
+_NOTE_RE = re.compile(r"\([^()]{0,40}\)")
+_PAREN_INT = re.compile(r"\(\s*[0-9]{1,6}\s*\)")  # "(2)" is a note such as a line count, not minus two dollars
+
+
+def _amount_cell(c: str, count: bool = False) -> Decimal | None:
+    """An amount cell of a footer row; a count must be a non-negative whole number."""
+    if _PAREN_INT.fullmatch(c):
+        return None
+    d = _money_cell(c)
+    if d is not None and count and (d < 0 or d != d.to_integral_value()):
+        return None
+    return d
+
+
+def _money_cell(c: str) -> Decimal | None:
+    from sightline.ingest.mapping import parse_money  # lazy: mapping imports this module
+
+    try:
+        return parse_money(c)
+    except ValueError:
+        return None
+
+
+def _fmt_count(d: Decimal) -> str:
+    return str(int(d)) if d == d.to_integral_value() else str(d)
+
+
+def split_footer(rows: list[list[str]]) -> tuple[int | None, list[str]]:
+    """Shared CSV/XLSX footer rule. A footer row has a total label first, at least one amount (parse_money:
+    plain, (negative), trailing minus...) and no other cells except further amounts or parenthetical notes
+    such as "(2 lines)"; any other text (a service name, an id) is identity data and makes it a line.
+    The footer is the contiguous block of such rows (stacked totals) followed only by single-cell notes.
+    Returns (index of the first footer row or None, context lines for the footer rows and the notes)."""
+    cells = [[c for c in r if c] for r in rows]
+
+    def footer_row(k: int) -> bool:
+        c = cells[k]
+        return (
+            len(c) >= 2
+            and (kind := _label_kind(c[0])) is not None
+            and any(_amount_cell(x, kind == "count") is not None for x in c[1:])
+            and all(_amount_cell(x, kind == "count") is not None or _NOTE_RE.fullmatch(x) for x in c[1:])
+        )
+
+    last = next((k for k in range(len(rows) - 1, -1, -1)
+                 if footer_row(k) and all(len(n) <= 1 for n in cells[k + 1:])), None)
+    if last is None:
+        return None, []
+    first = last
+    while first > 0 and footer_row(first - 1):
+        first -= 1
+    lines: list[str] = []
+    best: tuple[int, Decimal] | None = None  # (label priority, amount) of the money row that is the control total
+    for k in range(first, last + 1):
+        kind = _label_kind(cells[k][0])
+        amount = [d for x in cells[k][1:] if (d := _amount_cell(x, kind == "count")) is not None][-1]
+        if kind == "count":  # a count, not money: never present it as the invoice total
+            lines.append(f"{' '.join(cells[k][0].rstrip(': ').split())}: {_fmt_count(amount)}")
+        elif kind != "sub" and (best is None or _PRIORITY[kind] >= best[0]):
+            best = (_PRIORITY[kind], amount)  # grand/invoice/due beat a plain total; a later tie wins
+    if best is not None:
+        lines.append(f"Total: {best[1]:,.2f}")
+    return first, lines + [n[0] for n in cells[last + 1:] if n]
 
 
 def read_xlsx(path: Path) -> RawTable:
@@ -164,24 +246,8 @@ def read_xlsx(path: Path) -> RawTable:
         (i, r) for i, r in enumerate(grid[header_idx + 1:], start=header_idx + 1)
         if any(_clean(c) for c in r)
     ]
-    footer: list[str] = []
-
-    def _numbers(r):
-        return [c for c in r if isinstance(c, (int, float, Decimal)) and not isinstance(c, bool)]
-
-    def _is_footer(k: int) -> bool:
-        cells = [_clean(c) for c in body[k][1] if _clean(c)]
-        return (
-            _TOTAL_RE.fullmatch(cells[0]) is not None
-            and bool(_numbers(body[k][1]))
-            and all(sum(1 for c in r if _clean(c)) == 1 for _, r in body[k + 1:])
-        )
-
-    tot = next((k for k in range(len(body) - 1, -1, -1) if _is_footer(k)), None)
+    tot, footer = split_footer([[_clean(c) for c in r] for _, r in body])
     if tot is not None:
-        amount = Decimal(str(_numbers(body[tot][1])[-1]))
-        footer = [f"Total: {amount:,.2f}"]
-        footer += [": ".join(_clean(c) for c in r if _clean(c)) for _, r in body[tot + 1:]]
         body = body[:tot]
     rows = [RawRow(f"{data_name}!R{i + 1}", [_clean(c) for c in r][: len(header)]) for i, r in body]
     context_parts.extend(footer)

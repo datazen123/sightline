@@ -22,7 +22,7 @@ import json
 import re
 from dataclasses import dataclass, field
 from datetime import date, datetime
-from decimal import Decimal, InvalidOperation
+from decimal import ROUND_CEILING, Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any
 
@@ -87,9 +87,9 @@ _VOCAB = {
     "chg": "charge", "chrg": "charge", "amt": "amount", "desc": "description", "cnee": "consignee",
     "billable": "billed", "lbs": "weight", "lb": "weight", "kg": "weight", "transport": "transportation",
     "trans": "transportation", "transp": "transportation", "postal": "zip", "postcode": "zip", "post": "zip",
-    "resid": "residential",
+    "resid": "residential", "oz": "weight",
 }
-_UNIT_EVIDENCE = {"lb": "weight", "lbs": "weight", "kg": "weight", "in": "dimensions"}
+_UNIT_EVIDENCE = {"lb": "weight", "lbs": "weight", "kg": "weight", "oz": "weight", "in": "dimensions"}
 _STOPWORDS = {"to", "from", "of", "the", "a", "an", "and", "for", "in", "is"}
 _INCH_UNITS = {"in", "inch", "inches"}  # a bracketed dimension unit must be one of these or a layout label
 _YES = {"y", "yes"}
@@ -97,17 +97,26 @@ _NO = {"n", "no"}
 _GENERIC = {"charge", "weight"}  # shared by many fields, so alone they never decide
 _WEAK = {"number", "date"}  # same: never the only overlap ("#", "No", "Number" are row indexes)
 _DIM_FIELDS = {"length", "width", "height"}  # a "(in)" unit on their header is explained by the field
+_WEIGHT_UNITS = {"kg": "kg", "kgs": "kg", "oz": "oz", "ozs": "oz", "lb": "lb", "lbs": "lb"}
+# Contract-specified factor, owner-specified: 2.20462 (truncated from 2.2046226). Do not "correct" it; the
+# contract weights are whole pounds and the audit must reproduce the carrier's arithmetic.
+KG_TO_LB = Decimal("2.20462")
 
 
-def tokenize_header(h: str) -> tuple[list[str], list[str]]:
-    """Lowercase word tokens of a header (camelCase and punctuation split, '#' kept,
-    abbreviations expanded) and the bracketed unit tokens, which are not word tokens."""
+def _header_words(h: str) -> tuple[list[str], list[str]]:
+    """Lowercase word tokens of a header before abbreviation expansion, and the bracketed unit tokens."""
     h = h[:256]  # headers are untrusted; bound the regex work
     units = [u.lower() for b in re.findall(r"\(([^)]*)\)|\[([^\]]*)\]", h) for u in re.findall(r"[A-Za-z]+", "".join(b))]
     bare = re.sub(r"\([^)]*\)|\[[^\]]*\]", " ", h)
     bare = re.sub(r"\b[LWH]\s?[xX×]\s?[LWH]\s?[xX×]\s?[LWH]\b", " dims ", bare, flags=re.I)  # "LxWxH"
     words = re.findall(r"#|[A-Z]?[a-z]+|[A-Z]+(?![a-z])|[0-9]+", bare)
-    low = [w.lower() for w in words]
+    return [w.lower() for w in words], units
+
+
+def tokenize_header(h: str) -> tuple[list[str], list[str]]:
+    """Lowercase word tokens of a header (camelCase and punctuation split, '#' kept,
+    abbreviations expanded) and the bracketed unit tokens, which are not word tokens."""
+    low, units = _header_words(h)
     out: list[str] = []
     for i, w in enumerate(low):
         if w == "code" and out and low[i - 1] in ("postal", "post", "zip") and out[-1] == "zip":
@@ -194,6 +203,8 @@ def _token_pass(table: RawTable, schema: CanonicalSchema, columns: dict[str, str
         if f.name in _DIM_FIELDS and _bad_dim_unit(h):
             return 0
         ht = _header_tokens(h)
+        if ht == {"zip"} and f.name.endswith("_zip") and f.name != "dest_zip":
+            return 0  # a bare postal column is the destination; an origin needs its own word
         o = ftok[f.name] & ht
         blocked = _GENERIC | _WEAK | (set() if net_ok and "freight" in ftok[f.name] else {"net"})
         evidence = o - blocked or (ht == {"weight"} and "actual" in ftok[f.name])
@@ -254,7 +265,7 @@ def extract_control_totals(text: str) -> dict[str, Any]:
     """Pull stated control totals out of free text. Returns only numbers that
     literally appear in the text."""
     out: dict[str, Any] = {"line_count": None, "total_amount": None, "invoice_id": None, "invoice_date": None}
-    m = re.search(r"(?:line count|shipment lines|lines)[\s:=,]{0,40}(\d+)", text, re.I)
+    m = re.search(r"(?:line count|shipment lines|total shipments|total count|lines)[\s:=,]{0,40}(\d+)", text, re.I)
     if m:
         out["line_count"] = int(m.group(1))
     m = re.search(r"(?:invoice total|amount due|total due|total)[\s:=,]{0,40}" + _MONEY, text, re.I)
@@ -281,7 +292,7 @@ def _banner_dates(text: str) -> tuple[list[str], list[str]]:
     found: list[str] = []
     errs: list[str] = []
     for lab in _DATE_LABEL.finditer(text):
-        seg = lab.group(1)
+        seg = lab.group(1).lstrip(":=- \t")  # leftover label punctuation: "Invoice Date: : 2026-11-13"
         tok = re.match(_DATE_TOKEN, seg)
         try:
             if tok:
@@ -313,6 +324,7 @@ def _invoice_date_errors(text: str, ct: dict[str, Any] | None) -> list[str]:
 
 
 _SLASH = re.compile(r"(\d{1,2})/(\d{1,2})/(\d{4})")
+_MIDNIGHT = re.compile(r"(?<=\d)[ T]00:00(?::00)?$")
 
 
 def _slash_evidence(v: str) -> str | None:
@@ -329,7 +341,7 @@ def parse_date(raw: str, slash: str | None = None) -> date:
     rejected. A slash date is read in the given order ('MDY' or 'DMY'); with no
     order it must be self-resolving (a part >12), otherwise it is ambiguous and
     raises rather than guessing."""
-    v = raw.strip()
+    v = _MIDNIGHT.sub("", raw.strip())  # a spreadsheet date cell exported as "2026-11-13 00:00:00"
     m = _SLASH.fullmatch(v)
     if m:
         a, b, y = int(m.group(1)), int(m.group(2)), int(m.group(3))
@@ -460,7 +472,8 @@ def propose_llm(table: RawTable, schema: CanonicalSchema) -> Mapping:
 # ---------------------------------------------------------------------------
 # Deterministic validation
 # ---------------------------------------------------------------------------
-_CREDIT_SUFFIX = re.compile(r"\s*(CR|CREDIT)\.?$", re.IGNORECASE)
+_MAX_CELL = 64  # longest money cell we will look at; longer is not an amount
+_MAX_EXP = 15   # |Decimal.adjusted()| bound: rules out 1E+999999999 and friends
 
 
 def parse_money(raw: str) -> Decimal:
@@ -473,22 +486,41 @@ def parse_money(raw: str) -> Decimal:
     silently dropped; a dropped credit line would make the computed total
     disagree with the stated invoice total, which the reconciliation catches.
     """
+    if len(raw) > _MAX_CELL:
+        raise ValueError(f"not a number (value too long, {len(raw)} chars): {raw[:80]!r}")
     v = raw.strip().replace("−", "-").replace(",", "").replace("$", "").replace(" ", "")
     neg = False
     if v.startswith("(") and v.endswith(")"):
         neg, v = True, v[1:-1]
-    m = _CREDIT_SUFFIX.search(v)
-    if m:
-        neg, v = True, v[: m.start()]
+    body = v[:-1] if v.endswith(".") else v  # credit suffix: CR, CREDIT, optional dot, any case
+    for suffix in ("credit", "cr"):
+        if body.lower().endswith(suffix):
+            neg, v = True, body[: -len(suffix)]
+            break
     if v.endswith("-") and not v.startswith("-"):
         neg, v = True, v[:-1]
     try:
         d = Decimal(v)
     except InvalidOperation as e:
-        raise ValueError(f"not a number: {raw!r}") from e
-    if not d.is_finite():
-        raise ValueError(f"not a number: {raw!r}")
+        raise ValueError(f"not a number: {raw[:80]!r}") from e
+    if not d.is_finite() or abs(d.adjusted()) > _MAX_EXP:
+        raise ValueError(f"not a number: {raw[:80]!r}")
     return -abs(d) if neg else d
+
+
+def _to_pounds(weight: Decimal, header: str | None) -> Decimal:
+    """Weight fields are pounds. A header naming kg or oz is converted, then rounded up to a whole pound.
+    Units are read from the same tokens as tokenize_header (so WeightKG works). A header naming more than
+    one unit ("lb/oz") is ambiguous and is refused rather than guessed."""
+    low, units = _header_words(header or "")
+    named = {_WEIGHT_UNITS[w] for w in (*low, *units) if w in _WEIGHT_UNITS}
+    if len(named) > 1:
+        raise ValueError(f"ambiguous weight unit in header {(header or '')[:80]!r}: names {sorted(named)}")
+    if named == {"kg"}:
+        return (weight * KG_TO_LB).to_integral_value(rounding=ROUND_CEILING)
+    if named == {"oz"}:
+        return (weight / 16).to_integral_value(rounding=ROUND_CEILING)
+    return weight
 
 
 def _parse(value: str, spec: FieldSpec, vmap: dict[str, str], slash: str | None = None) -> Any:
@@ -502,6 +534,8 @@ def _parse(value: str, spec: FieldSpec, vmap: dict[str, str], slash: str | None 
     if spec.type == "dimensions":
         return parse_dimensions(v)
     if spec.type == "str":
+        if spec.name.endswith("_zip") and re.fullmatch(r"\d{5}-\d{4}", v):
+            return v[:5]  # ZIP+4: rates and zones key on the 5-digit ZIP
         return v
     if spec.type == "int":
         return int(v.replace(",", ""))
@@ -512,7 +546,7 @@ def _parse(value: str, spec: FieldSpec, vmap: dict[str, str], slash: str | None 
     if spec.type == "enum":
         canon = vmap.get(v, v)
         if canon not in spec.enum:
-            raise ValueError(f"unmapped enum value {v!r}")
+            raise ValueError(f"unmapped enum value {v[:80]!r}")
         return canon
     raise ValueError(f"unknown type {spec.type}")
 
@@ -569,13 +603,15 @@ def validate(table: RawTable, schema: CanonicalSchema, mapping: Mapping) -> Vali
                     val = parse_dimensions(raw)[("length", "width", "height").index(f.name)]
                 else:
                     val = _parse(raw, f, mapping.value_maps.get(f.name, {}), orders.get(f.name))
+                    if val is not None and f.type == "decimal" and f.name.endswith("weight"):
+                        val = _to_pounds(val, mapping.columns[f.name])
                 if f.type == "dimensions":
                     # one cell becomes <name>_length/_width/_height; a blank optional cell gives three Nones
                     for part, d in zip(("length", "width", "height"), val or (None,) * 3, strict=True):
                         row[f"{f.name}_{part}"] = d
                 else:
                     row[f.name] = val
-            except ValueError as e:
+            except (ValueError, ArithmeticError) as e:  # ArithmeticError: decimal InvalidOperation/Overflow
                 errors.append(f"{r.location}: field '{f.name}': {e}")
         rows.append(row)
     if errors:
@@ -590,10 +626,13 @@ def validate(table: RawTable, schema: CanonicalSchema, mapping: Mapping) -> Vali
     if ct.get("total_amount") is None:
         errors.append("no stated total found; cannot verify totals")
     else:
-        stated = parse_money(str(ct["total_amount"]))
-        computed = sum((row[schema.total_field] or Decimal(0) for row in rows), Decimal(0))
-        if abs(computed - stated) > Decimal("0.005"):
-            errors.append(f"sum of '{schema.total_field}' {computed} != stated total {stated}")
+        try:
+            stated = parse_money(str(ct["total_amount"]))
+            computed = sum((row[schema.total_field] or Decimal(0) for row in rows), Decimal(0))
+            if abs(computed - stated) > Decimal("0.005"):
+                errors.append(f"sum of '{schema.total_field}' {computed} != stated total {stated}")
+        except (ValueError, ArithmeticError) as e:  # unreadable stated total, or decimal Overflow/InvalidOperation
+            errors.append(f"cannot reconcile the stated total: {e}")
     # anti-hallucination: stated numbers must literally appear in the source text
     for key in ("line_count", "total_amount", "invoice_id"):
         val = ct.get(key)
