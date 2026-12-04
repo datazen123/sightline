@@ -133,6 +133,9 @@ def read_csv(path: Path) -> RawTable:
     return RawTable(path.name, header, rows, "\n".join(context))
 
 
+_TOTAL_RE = re.compile(r"(grand\s+)?total\b", re.I)
+
+
 def read_xlsx(path: Path) -> RawTable:
     from openpyxl import load_workbook
 
@@ -148,13 +151,34 @@ def read_xlsx(path: Path) -> RawTable:
             if cells:
                 context_parts.append(f"[{name}] " + ": ".join(cells))
     grid = sheets[data_name]
-    header_idx = next(i for i, r in enumerate(grid) if sum(1 for c in r if _clean(c)) >= 3)
+    header_idx = find_header_row([[_clean(c) for c in r] for r in grid])
+    if header_idx is None:
+        raise ValueError(f"{path.name!r}: no header row found on sheet {data_name!r}")
+    for r in grid[:header_idx]:
+        cells = [_clean(c) for c in r if _clean(c)]
+        if cells:
+            context_parts.append(": ".join(cells))
     header = [_clean(c) for c in grid[header_idx]]
-    rows = [
-        RawRow(f"{data_name}!R{i + 1}", [_clean(c) for c in r][: len(header)])
-        for i, r in enumerate(grid[header_idx + 1:], start=header_idx + 1)
+    body = [
+        (i, r) for i, r in enumerate(grid[header_idx + 1:], start=header_idx + 1)
         if any(_clean(c) for c in r)
     ]
+    footer: list[str] = []
+    tot = next(
+        (k for k in range(len(body) - 1, -1, -1)
+         if _TOTAL_RE.match(next(_clean(c) for c in body[k][1] if _clean(c)))),
+        None,
+    )
+    if tot is not None:
+        amounts = [
+            f"{c:,.2f}" if isinstance(c, float) else _clean(c)
+            for c in body[tot][1][1:] if _clean(c)
+        ]
+        footer = [f"Total: {' '.join(amounts)}".strip()]
+        footer += [": ".join(_clean(c) for c in r if _clean(c)) for _, r in body[tot + 1:]]
+        body = body[:tot]
+    rows = [RawRow(f"{data_name}!R{i + 1}", [_clean(c) for c in r][: len(header)]) for i, r in body]
+    context_parts.extend(footer)
     return RawTable(path.name, header, rows, "\n".join(context_parts))
 
 
